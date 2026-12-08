@@ -42,6 +42,23 @@ En el diálogo rellenas:
 
 Cada mes tiene su propio bloque de notas, con un guion al principio de cada línea.
 
+Cuando las notas ya no caben a lo alto, el bloque **crece hacia la derecha con
+una columna nueva** en vez de estirar la página hacia abajo, y nunca aparece una
+barra de desplazamiento lateral dentro del bloque: el texto se reparte como en
+un periódico.
+
+Dos reglas más:
+
+- El bloque de notas nunca es más alto que el calendario. En cuanto el texto
+  pasa de esa altura, empieza una columna nueva, así que calendario y notas
+  quedan siempre a la misma altura.
+- El calendario no se encoge nunca. Cada columna nueva empuja las notas hacia la
+  derecha, aunque se salgan por el borde de la pantalla; entonces aparece una
+  barra de desplazamiento horizontal en la página para llegar a ellas. El título
+  **NOTAS** y los botones de formato se quedan sobre la primera columna.
+- La tarjeta del calendario acompaña a las notas: se ensancha con ellas en vez de
+  dejarlas salir por fuera, y la imagen que copias incluye todas las columnas.
+
 | Tecla / botón | Acción |
 |---------------|--------|
 | `N` / `C` / `S` | Negrita / Cursiva / Subrayado |

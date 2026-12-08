@@ -224,7 +224,11 @@ body {
 
 .capture-area {
   position: relative;
-  overflow: hidden;
+  /* Not clipped: extra notes columns leave the card to the right and the page
+     scrolls to reach them, instead of the notes being cut off invisibly (see
+     src/notes-columns.ts). The seasonal decorations clip themselves in
+     .season-decor, so nothing else needs this box to hide overflow. */
+  overflow: visible;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -238,6 +242,10 @@ body {
 .season-decor {
   position: absolute;
   inset: 0;
+  /* Same rounding as the card: it no longer clips its children itself (see
+     .capture-area), so the clip moves here without decorations leaking past the
+     rounded corners. */
+  border-radius: inherit;
   overflow: hidden;
   pointer-events: none;
   z-index: 3; /* illustrations overlay the calendar, like the reference */
@@ -303,10 +311,16 @@ body {
   letter-spacing: 0.06em;
 }
 
+/* The notes column is `auto`: it takes the width the panel asks for, one notes
+   column at a time (see src/notes-columns.ts), and the calendar keeps the rest.
+   The calendar's track has a floor measured there —the width it gets next to a
+   single notes column— so extra columns push the row past the right edge of the
+   screen and the calendar never shrinks. */
 .calendar-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
+  grid-template-columns: minmax(var(--calendar-width, 0px), 1fr) auto;
   gap: 26px;
+  align-items: start;
 }
 
 @media (max-width: 880px) {
@@ -500,18 +514,38 @@ body[data-theme='oscuro'] .cell:not(.cell-filled) .event-no-bg {
    ------------------------------------------------------------------------- */
 
 .notes-panel {
+  /* One notes column: how wide (and how far apart) they are when the panel
+     adds a new one instead of getting taller. Read by src/notes-columns.ts. */
+  --notes-col-width: 236px;
+  --notes-col-gap: 18px;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  width: 270px;
   background: var(--notes-bg);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 16px 14px;
   transition: background 0.25s ease;
+  /* The panel is capped to the calendar height: whatever still does not fit
+     goes into the next column, never into a scrollbar. */
+  overflow: hidden;
+}
+
+/* Stacked (narrow window): the panel fills the row again and grows downwards,
+   so the fixed width of the one-column notes layout has to go. This block stays
+   after the rule above: same specificity, so order is what makes it win. */
+@media (max-width: 880px) {
+  .notes-panel {
+    width: auto;
+  }
 }
 
 .notes-title {
   margin: 0 0 6px;
+  /* Over the first notes column, not the whole panel: with several columns the
+     panel runs past the screen and a centred title would drift out of sight. */
+  width: min(100%, var(--notes-col-width));
   text-align: center;
   font-size: 17px;
   font-weight: 500;
@@ -521,9 +555,22 @@ body[data-theme='oscuro'] .cell:not(.cell-filled) .event-no-bg {
 
 .notes-toolbar {
   display: flex;
+  /* Same reason as the title: the format buttons stay above the first column. */
+  width: min(100%, var(--notes-col-width));
   justify-content: center;
   gap: 6px;
   margin-bottom: 8px;
+}
+
+/* Stacked (narrow window): one column filling the row, so the title and the
+   format buttons centre over the whole panel again, as before columns existed.
+   This block comes after the rules above for the same reason as the panel width
+   reset: same specificity, so order is what makes it win. */
+@media (max-width: 880px) {
+  .notes-title,
+  .notes-toolbar {
+    width: 100%;
+  }
 }
 
 .notes-cmd {
@@ -567,6 +614,28 @@ body[data-theme='oscuro'] .cell:not(.cell-filled) .event-no-bg {
   padding: 4px 8px;
   outline: none;
   overflow-wrap: anywhere;
+  /* Fill one column top to bottom before starting the next one, so the notes
+     read like a newspaper column and the panel only widens when it fills up.
+     The column count and width come from src/notes-columns.ts. */
+  column-fill: auto;
+}
+
+/* Offscreen twin of the notes area: measures how tall the text is in a single
+   column, so the layout knows when a new column is needed. */
+.notes-probe {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  height: auto;
+  min-height: 0;
+  flex: none;
+  padding: 0;
+  column-count: 1;
+  column-width: auto;
+  column-fill: balance;
+  overflow: visible;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .notes-area:empty::before {
@@ -917,7 +986,11 @@ body[data-theme='oscuro'] .copy-btn {
 }
 
 /* Collapse the notes toolbar row on capture so the text starts right under
-   "NOTAS"; normal mode keeps its layout untouched. */
+   "NOTAS"; normal mode keeps its layout untouched. Collapsing it hands the
+   notes area 36px of extra height, so the capture freezes that box at its live
+   size (see notesExportRules in src/notes-columns.ts): without the pin the
+   clone refills the columns against a taller box and the text breaks where the
+   user never saw it break. */
 .export-mode .notes-toolbar {
   display: none;
 }

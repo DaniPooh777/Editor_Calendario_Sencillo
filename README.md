@@ -34,7 +34,7 @@ Todo funciona **en tu ordenador**: no hay cuentas, no hay nube y nada viaja a un
 | **Deshacer** | `Ctrl+Z` revierte el último cambio de eventos o de leyenda |
 | **Leyenda fija** | Una sola lista de categorías compartida por todos los meses: crear, renombrar, recolorear y borrar |
 | **Pincel** | Pintas casillas con el color elegido; el `✕` significa "sin fondo" y limpia el color |
-| **Notas del mes** | Bloque de notas por mes con negrita, cursiva, subrayado, tres tamaños de letra y sublistas con `Tab` |
+| **Notas del mes** | Bloque de notas por mes con negrita, cursiva, subrayado, tres tamaños de letra y sublistas con `Tab`; cuando se llena, el texto sigue en una columna nueva a la derecha (siempre a la altura del calendario), la tarjeta se ensancha con ellas y el calendario no se encoge |
 | **Estaciones** | Cuatro ambientaciones que cambian el tono del fondo, las casillas y las notas, con decoraciones pastel |
 | **Modo oscuro** | Tema claro u oscuro, se guarda con el calendario |
 | **Copiar calendario** | Exporta el mes como PNG limpio, sin botones ni menús, directo al portapapeles |
@@ -85,6 +85,7 @@ Editor Calendario Sencillo/
     ├── main.ts             # Arranque y eventos de la interfaz
     ├── calendar.ts         # Lógica de fechas, cuadrícula y repeticiones (pura)
     ├── render.ts           # Dibujo de casillas, leyenda y notas
+    ├── notes-columns.ts    # Columnas del panel de notas por medición del texto
     ├── state.ts            # Estado de la app y persistencia
     ├── decorations.ts      # Decoraciones SVG por estación
     ├── capture.ts          # Exportación PNG limpia

@@ -4,6 +4,7 @@ import './style.css';
 import { copyCalendarImage } from './capture';
 import { addDaysISO, daysBetweenISO, isoWeekday, monthKey, occurrenceIndex, occurrenceStartFor, toISO, toTimeInputValue } from './calendar';
 import { renderAll, renderBrush, renderGrid, renderNotes, renderTitle, stripTags } from './render';
+import { installNotesColumnLayout, scheduleNotesLayout } from './notes-columns';
 import {
   BRUSH_COLORS,
   loadState,
@@ -575,6 +576,8 @@ const notesEl = el<HTMLElement>('notes');
 function persistNotes(): void {
   state.notesByMonth[monthKey(state.year, state.monthIndex)] = notesEl.innerHTML;
   saveState(state);
+  // Longer (or shorter) text may need another column beside the current one.
+  scheduleNotesLayout();
 }
 
 notesEl.addEventListener('input', persistNotes);
@@ -621,6 +624,9 @@ wireFormatToolbar(el('notes-toolbar'), notesEl, persistNotes);
 // ---------------------------------------------------------------------------
 
 renderAll(state);
+// The notes panel is capped to the calendar height and grows in columns to the
+// right instead of downwards (see src/notes-columns.ts).
+installNotesColumnLayout();
 
 // Swap in the newest copy (disk vs localStorage) once the server answers,
 // then unlock the UI. Until then the app is inert: no edits against stale data.

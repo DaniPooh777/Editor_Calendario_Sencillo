@@ -2,6 +2,7 @@
 
 import { getMonthGrid, monthKey, MONTHS_ES, occurrenceStartFor, WEEKDAYS_ES } from './calendar';
 import { renderDecorations } from './decorations';
+import { scheduleNotesLayout } from './notes-columns';
 import { BRUSH_COLORS, type AppState, type CalendarEvent } from './state';
 
 /** Escape user text before inserting as HTML. */
@@ -181,6 +182,9 @@ export function renderNotes(state: AppState, force = false): void {
     notes.innerHTML = state.notesByMonth[monthKey(state.year, state.monthIndex)] ?? '';
     normalizeNoteSizes(notes);
   }
+  // A different month means different notes: re-decide how many columns they
+  // need, even when the calendar keeps the same height.
+  scheduleNotesLayout();
 }
 
 export function applySeason(state: AppState): void {
