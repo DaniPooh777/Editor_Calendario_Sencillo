@@ -2,6 +2,7 @@
 
 import { getFontEmbedCSS, toPng } from 'html-to-image';
 import { clearFontStamps, fontFixRules, stampFontSizes } from './export-font';
+import { notesExportRules, readNotesBox } from './notes-columns';
 
 /**
  * Render #capture-area to PNG without editor-only controls
@@ -13,6 +14,11 @@ export async function copyCalendarImage(): Promise<'clipboard' | 'download'> {
   const node = document.getElementById('capture-area');
   if (!node) throw new Error('Missing #capture-area');
 
+  // Read the notes box before export mode collapses its toolbar: those are the
+  // numbers the columns on screen were fitted to (see notesExportRules).
+  const notesArea = document.getElementById('notes');
+  const notesBox = notesArea ? readNotesBox(notesArea) : null;
+
   document.body.classList.add('export-mode');
   try {
     // html-to-image shrinks every cloned font-size, which shifts line breaks
@@ -21,7 +27,9 @@ export async function copyCalendarImage(): Promise<'clipboard' | 'download'> {
     const liveFontSizes = stampFontSizes(node);
     const backgroundColor = getComputedStyle(node).backgroundColor || '#f7f3ea';
     const webFontCss = await getFontEmbedCSS(node);
-    const fontEmbedCSS = [webFontCss, fontFixRules(liveFontSizes)].filter(Boolean).join('\n');
+    const fontEmbedCSS = [webFontCss, fontFixRules(liveFontSizes), notesBox ? notesExportRules(notesBox) : '']
+      .filter(Boolean)
+      .join('\n');
     const dataUrl = await toPng(node, {
       pixelRatio: 2,
       backgroundColor,
