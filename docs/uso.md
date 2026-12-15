@@ -11,10 +11,18 @@ Esta página explica cómo moverte por el calendario, cómo se crean los eventos
 | `‹` / `›` en el título | Mes anterior / siguiente |
 | Haz clic en el fondo de una casilla | Crea un evento en ese día |
 | Haz clic sobre un evento | Abre el diálogo para editarlo o borrarlo |
-| Arrastra un evento | Lo mueves a otro día (un rango se mueve completo) |
+| Arrastra un evento | Lo mueves a otro día (un rango se mueve completo). Si el evento se repite, se pregunta si mueves solo esa fecha o toda la serie |
 | `Ctrl+Z` | Deshace el último cambio de eventos o de leyenda |
 | Haz clic en el nombre de la leyenda | Edita esa categoría |
 | Haz clic en la muestra de color de la leyenda (con un color de pincel elegido) | Recolorea esa categoría con el color del pincel |
+
+> Al arrastrar un evento que se repite y soltarlo en otro día, aparece la pregunta **«¿Mover solo esta fecha o todas las de la serie?»**:
+>
+> - **Solo esta fecha**: esa casilla queda libre y en el día nuevo aparece un evento sin repetición con el mismo título, hora, color y duración. El resto de la serie no se toca (se guarda una excepción «cancelada» para esa fecha).
+> - **Todas las de la serie**: la serie entera se mueve el mismo número de días, incluidas sus excepciones.
+> - **Cancelar** (o `Escape`, o clic fuera del diálogo): no se mueve nada.
+>
+> Un evento sin repetición se mueve directo, sin preguntar. `Ctrl+Z` deshace cualquiera de los dos movimientos.
 
 ### Manejar el calendario con el teclado
 

@@ -784,10 +784,43 @@ gridEl.addEventListener('drop', (e) => {
   e.preventDefault();
   cell.classList.remove('drop-target');
   const ev = state.events.find((x) => x.id === draggedEventId);
-  const delta = draggedFromIso ? daysBetweenISO(draggedFromIso, cell.dataset.iso) : 0;
+  const fromIso = draggedFromIso;
+  const delta = fromIso ? daysBetweenISO(fromIso, cell.dataset.iso) : 0;
   draggedEventId = '';
   draggedFromIso = '';
   if (!ev || delta === 0) return;
+  // S21: a repeating event asks first — one date or the whole series? A
+  // one-off event keeps moving straight away, exactly as before.
+  if (ev.recurrence) {
+    openMoveDialog({ eventId: ev.id, fromIso, toIso: cell.dataset.iso, delta });
+    return;
+  }
+  moveWholeEvent(ev, delta);
+});
+
+// ---------------------------------------------------------------------------
+// S21: moving a repeating event asks «¿Mover solo esta fecha o todas las de
+// la serie?» before anything moves. The dialog is a small modal reusing the
+// app's dialog chrome; every way out other than the two move buttons
+// (Cancelar, Escape, click on the backdrop) closes it without any change.
+// ---------------------------------------------------------------------------
+
+const moveDialog = el<HTMLDialogElement>('move-dialog');
+
+/** The drop waiting for the user's answer; null while no dialog is open. */
+let pendingMove: { eventId: string; fromIso: string; toIso: string; delta: number } | null = null;
+
+function openMoveDialog(pending: NonNullable<typeof pendingMove>): void {
+  pendingMove = pending;
+  moveDialog.showModal();
+}
+
+/**
+ * Move the whole series by the drag's day delta (the pre-S21 behaviour), plus
+ * the per-date exceptions: their override keys are shifted by the same delta
+ * so each exception keeps travelling with its own occurrence of the series.
+ */
+function moveWholeEvent(ev: CalendarEvent, delta: number): void {
   pushUndo();
   ev.date = addDaysISO(ev.date, delta);
   if (ev.endDate) ev.endDate = addDaysISO(ev.endDate, delta);
@@ -796,7 +829,71 @@ gridEl.addEventListener('drop', (e) => {
   if (ev.recurrenceDays?.length) {
     ev.recurrenceDays = ev.recurrenceDays.map((day) => (((day + delta) % 7) + 7) % 7).sort((a, b) => a - b);
   }
+  if (ev.overrides) {
+    const moved: CalendarEvent['overrides'] = {};
+    for (const [key, value] of Object.entries(ev.overrides)) {
+      moved[addDaysISO(key, delta)] = value;
+    }
+    ev.overrides = moved;
+  }
   commit();
+}
+
+/**
+ * Move only the dragged occurrence: the series stays untouched, that date is
+ * hidden with a cancelled exception, and a new non-recurring event appears on
+ * the drop day carrying the occurrence's effective fields. undo reverts both
+ * halves together (one snapshot before the whole move).
+ */
+function moveSingleOccurrence(ev: CalendarEvent, fromIso: string, toIso: string, delta: number): void {
+  // The occurrence as the grid draws it on the dragged day (exceptions applied).
+  const resolved = resolveOccurrence(ev, fromIso);
+  if (!resolved) return;
+  pushUndo();
+  const overrides = ev.overrides ?? (ev.overrides = {});
+  overrides[resolved.start] = { ...(overrides[resolved.start] ?? {}), cancelled: true };
+  const span = resolved.span;
+  // A multi-day occurrence keeps its length: the last day shifts by the same
+  // delta as the start day (the drop day).
+  const endDate = span.endDate && span.endDate > resolved.start ? addDaysISO(span.endDate, delta) : undefined;
+  state.events.push({
+    id: uid(),
+    date: toIso,
+    title: span.title ?? ev.title,
+    time: span.time,
+    color: span.color ?? ev.color,
+    fill: span.fill === true ? true : undefined,
+    noBg: span.noBg === true ? true : undefined,
+    endDate,
+    // No recurrence and no overrides: the copy is a plain one-off event.
+  });
+  commit();
+}
+
+function applyPendingMove(mode: 'single' | 'series'): void {
+  const pending = pendingMove;
+  moveDialog.close();
+  if (!pending) return;
+  const ev = state.events.find((x) => x.id === pending.eventId);
+  if (!ev) return;
+  if (mode === 'single') moveSingleOccurrence(ev, pending.fromIso, pending.toIso, pending.delta);
+  else moveWholeEvent(ev, pending.delta);
+}
+
+document.getElementById('move-single')?.addEventListener('click', () => applyPendingMove('single'));
+document.getElementById('move-series')?.addEventListener('click', () => applyPendingMove('series'));
+document.getElementById('move-cancel')?.addEventListener('click', () => moveDialog.close());
+
+// Escape (dialog cancel) and any other close path forget the pending drop:
+// nothing has been changed yet, so closing is all it takes to cancel.
+moveDialog.addEventListener('close', () => {
+  pendingMove = null;
+});
+
+// A click on the dialog itself is a click on the backdrop (the form fills the
+// dialog, padding included) — cancelling too.
+moveDialog.addEventListener('click', (e) => {
+  if (e.target === moveDialog) moveDialog.close();
 });
 
 // ---------------------------------------------------------------------------

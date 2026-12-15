@@ -1050,6 +1050,13 @@ body[data-theme='oscuro'] .dialog-error {
   color: #ffa89b;
 }
 
+/* S21: the drop question in the move dialog. The .dialog-form flex column
+   already spaces it; only the default paragraph margin needs removing. */
+.move-question {
+  margin: 0;
+  font-size: 14.5px;
+}
+
 .dialog-actions {
   display: flex;
   align-items: center;

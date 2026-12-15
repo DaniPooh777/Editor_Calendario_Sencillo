@@ -212,6 +212,20 @@
       </form>
     </dialog>
 
+    <!-- S21: drop a repeating event on another day and the app asks first —
+         move just that date, the whole series, or cancel (no change at all). -->
+    <dialog id="move-dialog" class="dialog">
+      <div class="dialog-form">
+        <h3 id="move-dialog-heading" class="dialog-heading">Mover evento</h3>
+        <p id="move-question" class="move-question">¿Mover solo esta fecha o todas las de la serie?</p>
+        <div class="dialog-actions">
+          <button type="button" id="move-single" class="btn">Solo esta fecha</button>
+          <button type="button" id="move-series" class="btn btn-primary">Todas las de la serie</button>
+          <button type="button" id="move-cancel" class="btn">Cancelar</button>
+        </div>
+      </div>
+    </dialog>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
