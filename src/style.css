@@ -1190,9 +1190,10 @@ input:focus-visible,
 }
 
 /* -------------------------------------------------------------------------
-   Print (S15): Ctrl+P gives a clean A4 landscape month — no toolbar, buttons
-   or season decorations — with painted cells and chips keeping their colors,
-   nothing clipped or scrolled away, and each week row kept on one sheet.
+   Print (S15, S19): Ctrl+P gives a clean A4 landscape month — no toolbar,
+   buttons or season decorations — with painted cells and chips keeping their
+   colors, and the whole card (calendar + notes, laid out as on screen)
+   scaled onto that one sheet instead of flowing across pages.
    ------------------------------------------------------------------------- */
 
 @media print {
@@ -1234,67 +1235,27 @@ input:focus-visible,
     display: block !important;
   }
 
-  /* Nothing gets clipped: the page grows instead of scrolling inside a box.
-     Cells expand with their content and the calendar's own column cap (set
-     inline by src/notes-columns.ts) is overridden so the card prints whole. */
+  /* Nothing gets clipped and nothing reflows: the card prints whole, at the
+     exact width and layout it has on screen. */
   .app {
     padding: 0;
   }
 
+  /* S19: the printed sheet is the card as the user sees it — calendar and
+     notes side by side, notes columns as fitted on screen — scaled onto one
+     A4 landscape sheet. The on-screen width is pinned (main.ts copies it into
+     --print-card-width before printing) so the narrower print viewport cannot
+     reflow the card, and `zoom` scales the layout box itself: a transform:
+     scale() would shrink the painting while the oversized layout box still
+     overflowed the sheet and forced a second page. The scale itself is also
+     computed in main.ts (--print-scale, rounded down so the scaled box never
+     gains a whole pixel over the printable area). */
   .capture-area {
+    width: var(--print-card-width, auto) !important;
     max-width: none !important;
-    width: auto !important;
     box-shadow: none;
-  }
-
-  .cell {
-    height: auto !important;
-  }
-
-  .cell-events {
-    overflow: visible !important;
-  }
-
-  /* The notes stack under the calendar in one unclipped column: the panel is
-     freed from its calendar-height cap and column fitting (inline styles from
-     notes-columns.ts), so long notes flow down the page instead of spilling
-     into columns the paper would cut off. */
-  .calendar-layout {
-    display: block !important;
-  }
-
-  .notes-panel {
-    width: auto !important;
-    height: auto !important;
-    flex: none !important;
-    max-height: none !important;
-    margin-top: 22px;
-    overflow: visible !important;
-  }
-
-  .notes-area {
-    height: auto !important;
-    block-size: auto !important;
-    column-count: 1 !important;
-    column-fill: auto !important;
-  }
-
-  /* One week stays on one sheet: the generated week wrappers only carry a
-     role here (display:contents), so on paper each becomes a real 7-column
-     row box that cannot split across pages. The grid container itself must
-     not stay a 7-column grid or each row would land in a single cell. */
-  .grid {
-    display: block !important;
-  }
-
-  .grid-row {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    break-inside: avoid;
-  }
-
-  .calendar-header,
-  .legend {
+    zoom: var(--print-scale, 1);
+    /* The whole card is one page: it must never split across sheets. */
     break-inside: avoid;
   }
 }

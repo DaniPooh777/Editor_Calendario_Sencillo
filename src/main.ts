@@ -957,6 +957,77 @@ notesEl.addEventListener('keydown', (e) => {
 wireFormatToolbar(el('notes-toolbar'), notesEl, persistNotes);
 
 // ---------------------------------------------------------------------------
+// S19: print the month on one A4 landscape sheet. The card keeps its on-screen
+// layout (calendar and notes side by side, notes columns as fitted); before
+// every print the card's on-screen size is measured and a scale is computed so
+// the whole card fits the printable area (297×210 mm minus 12 mm margins ≈
+// 1031.8 × 703 px at 96 dpi). The scale reaches the stylesheet through custom
+// properties consumed inside @media print (see src/style.css):
+// --print-card-width pins the card's width so the narrower print viewport
+// cannot reflow it, and --print-scale is applied with CSS `zoom`, which
+// shrinks the layout box itself (a transform would leave the oversized box
+// overflowing the sheet and force a second page).
+// ---------------------------------------------------------------------------
+
+/** Printable width of one A4 landscape sheet with 12 mm margins, in CSS px. */
+const PRINT_AREA_WIDTH = 1031.8;
+/** Printable height of one A4 landscape sheet with 12 mm margins, in CSS px. */
+const PRINT_AREA_HEIGHT = 703;
+
+const printCard = document.getElementById('capture-area');
+const printMedia = window.matchMedia('print');
+/** Card size measured while screen media was active (offsetWidth/Height are
+ *  unaffected by zoom, so a re-measure during a print cannot lie). */
+let screenCardSize = { width: 0, height: 0 };
+
+function rememberScreenCardSize(force = false): void {
+  if (!printCard) return;
+  // While the print media is active the card is the scaled print copy, not the
+  // card the user saw: never let that measurement overwrite the screen one.
+  if (!force && printMedia.matches) return;
+  screenCardSize = { width: printCard.offsetWidth, height: printCard.offsetHeight };
+}
+
+/** Scale that fits the card on one sheet, rounded down (3 decimals) so the
+ *  scaled box can never gain a whole pixel over the printable area. */
+function printScaleFor(width: number, height: number): number {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 1;
+  return Math.floor(Math.min(1, PRINT_AREA_WIDTH / width, PRINT_AREA_HEIGHT / height) * 1000) / 1000;
+}
+
+function applyPrintScale(): void {
+  if (!printCard) return;
+  // A print right after boot may find nothing stored yet: measure once.
+  if (screenCardSize.width <= 0 || screenCardSize.height <= 0) {
+    rememberScreenCardSize(true);
+  }
+  const { width, height } = screenCardSize;
+  if (width <= 0 || height <= 0) return;
+  printCard.style.setProperty('--print-card-width', `${width}px`);
+  printCard.style.setProperty('--print-scale', String(printScaleFor(width, height)));
+}
+
+function clearPrintScale(): void {
+  if (!printCard) return;
+  printCard.style.removeProperty('--print-scale');
+  printCard.style.removeProperty('--print-card-width');
+}
+
+rememberScreenCardSize(true);
+// The card changes size with notes columns, month rows and window resizes;
+// keep the last screen measurement fresh for the next print.
+if (printCard && typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => rememberScreenCardSize()).observe(printCard);
+}
+window.addEventListener('resize', () => rememberScreenCardSize());
+printMedia.addEventListener('change', () => {
+  if (printMedia.matches) applyPrintScale();
+  else clearPrintScale();
+});
+window.addEventListener('beforeprint', applyPrintScale);
+window.addEventListener('afterprint', clearPrintScale);
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 
