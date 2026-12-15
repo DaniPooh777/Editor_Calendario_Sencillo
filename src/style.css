@@ -85,9 +85,16 @@ body {
   transition: background 0.25s ease;
 }
 
+/* The card may grow past 1240px when the notes need more columns, so the column
+   spans the window and centres its children: a wider card overflows both sides
+   equally instead of sticking out to the right. `safe` falls back to the start
+   edge when the card is wider than the window, keeping the overflow reachable by
+   scrolling. Toolbar and card keep the old 1240px column (1240 - 2*24 padding). */
 .app {
-  max-width: 1240px;
-  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-items: safe center;
   padding: 20px 24px 48px;
 }
 
@@ -96,6 +103,8 @@ body {
    ------------------------------------------------------------------------- */
 
 .toolbar {
+  width: 100%;
+  max-width: 1192px;
   display: flex;
   align-items: center;
   gap: 24px;
@@ -224,6 +233,10 @@ body {
 
 .capture-area {
   position: relative;
+  /* Keeps the old 1240px column (minus padding) as a cap, so a widened card can
+     lift it inline (notes-columns.ts) without losing the default width. */
+  width: 100%;
+  max-width: 1192px;
   /* Not clipped: extra notes columns leave the card to the right and the page
      scrolls to reach them, instead of the notes being cut off invisibly (see
      src/notes-columns.ts). The seasonal decorations clip themselves in

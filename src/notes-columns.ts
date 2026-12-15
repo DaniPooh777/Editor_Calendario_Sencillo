@@ -188,7 +188,11 @@ export function layoutNotesColumns(): void {
   // widths, and a widened card would feed its own width into the next pass).
   clearColumnLayout(panel, area);
   layout.style.removeProperty(CALENDAR_WIDTH_PROPERTY);
-  if (card) card.style.width = '';
+  if (card) {
+    card.style.width = '';
+    // Back under the stylesheet's 1192px column cap.
+    card.style.maxWidth = '';
+  }
 
   // Stacked layout (narrow window): the panel sits under the grid and grows
   // downwards again, exactly as before columns existed.
@@ -276,7 +280,11 @@ export function layoutNotesColumns(): void {
     if (card) {
       const rowWidth = calendarFloor + layoutGap + panelWidth;
       const width = Math.round(cardWhileNotesGrow(naturalCardWidth, naturalLayoutWidth, rowWidth));
-      card.style.width = width > naturalCardWidth ? `${width}px` : '';
+      const widened = width > naturalCardWidth;
+      card.style.width = widened ? `${width}px` : '';
+      // A widened card must be allowed past the 1192px column cap, or the
+      // max-width would clamp it back and leave the notes sticking out.
+      card.style.maxWidth = widened ? 'none' : '';
     }
   };
 
