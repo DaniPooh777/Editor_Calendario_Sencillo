@@ -242,13 +242,23 @@ export function occurrenceStartFor(span: EventSpan, iso: string): string | null 
   return start;
 }
 
+/** Copy of `span` moved to an occurrence start, with a base endDate shifted by the same days. */
+function moveToOccurrence(span: EventSpan, start: string): EventSpan {
+  const moved: EventSpan = { ...span, date: start };
+  if (span.endDate) {
+    const shift = daysBetweenISO(span.date, start);
+    if (shift > 0) moved.endDate = addDaysISO(span.endDate, shift);
+  }
+  return moved;
+}
+
 /**
  * Copy of `span` for one occurrence, with the override's fields applied and
  * `date` moved to the occurrence's own start day. Returns null when the
  * overridden endDate no longer covers `iso`. Never mutates `span`.
  */
 function resolveWithOverride(span: EventSpan, start: string, iso: string, override: EventOverride): EventSpan | null {
-  const resolved: EventSpan = { ...span, date: start };
+  const resolved: EventSpan = moveToOccurrence(span, start);
   if (override.title !== undefined) resolved.title = override.title;
   if (override.time !== undefined) resolved.time = override.time;
   if (override.color !== undefined) resolved.color = override.color;
@@ -278,7 +288,7 @@ export function resolveOccurrence(span: EventSpan, iso: string): { start: string
   const start = occurrenceStartFor(span, iso);
   if (start) {
     const override = span.overrides?.[start];
-    if (!override) return { start, span: { ...span, date: start } };
+    if (!override) return { start, span: moveToOccurrence(span, start) };
     if (override.cancelled) return null;
     const resolved = resolveWithOverride(span, start, iso, override);
     return resolved ? { start, span: resolved } : null;

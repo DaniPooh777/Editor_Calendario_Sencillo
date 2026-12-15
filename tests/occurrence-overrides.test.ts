@@ -251,3 +251,27 @@ test('an event without overrides behaves exactly as before', () => {
     }
   }
 });
+
+test('a resolved later occurrence shifts the base endDate with it', () => {
+  const span = {
+    date: '2026-03-02',
+    endDate: '2026-03-04',
+    recurrence: 'semanal' as const,
+    overrides: { '2026-03-09': { title: 'X' } },
+  };
+  // Occurrence of the 9th, second day, renamed by the override.
+  const withOverride = resolveOccurrence(span, '2026-03-10');
+  assert.ok(withOverride);
+  assert.equal(withOverride.start, '2026-03-09');
+  assert.equal(withOverride.span.date, '2026-03-09');
+  assert.equal(withOverride.span.endDate, '2026-03-11');
+  assert.ok(withOverride.span.endDate! >= withOverride.span.date);
+
+  // Same shift without any override on that occurrence.
+  const plain = resolveOccurrence({ date: '2026-03-02', endDate: '2026-03-04', recurrence: 'semanal' }, '2026-03-10');
+  assert.ok(plain);
+  assert.equal(plain.span.date, '2026-03-09');
+  assert.equal(plain.span.endDate, '2026-03-11');
+  assert.equal(span.date, '2026-03-02');
+  assert.equal(span.endDate, '2026-03-04');
+});
