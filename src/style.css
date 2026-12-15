@@ -213,6 +213,19 @@ body[data-theme='oscuro'] .save-status-error {
   border: 2px solid var(--line);
 }
 
+/* S12: the copy result is announced, not shown — a screen-reader-only node
+   next to the copy button (see #copy-status in index.html). */
+.copy-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .brush-hint {
   font-size: 12.5px;
   color: var(--ink-soft);
@@ -381,6 +394,12 @@ body[data-theme='oscuro'] .save-status-error {
 .grid {
   border-left: 1px solid var(--line);
   border-top: 1px solid var(--line);
+}
+
+/* S10: the generated week wrappers only carry role="row"; the layout keeps
+   coming from the grid container, so they must not become grid items. */
+.grid-row {
+  display: contents;
 }
 
 .cell {
@@ -1041,6 +1060,34 @@ body[data-theme='oscuro'] .copy-btn {
 }
 
 /* -------------------------------------------------------------------------
+   Keyboard focus (S10/S12): everything reachable by Tab shows where the
+   cursor is. `.input:focus` above keeps its older rule; this adds the ring
+   to cells, chips, buttons and the notes area (whose outline was removed).
+   ------------------------------------------------------------------------- */
+
+.cell:focus-visible,
+.event-chip:focus-visible,
+.fill-label:focus-visible,
+.event-continuation:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[contenteditable='true']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The notes ring sits inside the box so it does not clip against the panel. */
+.notes-area:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Focused cell floats like the hovered one, so the ring is always visible. */
+.cell:focus-visible {
+  z-index: 1;
+}
+
+/* -------------------------------------------------------------------------
    Capture mode: hide editor-only affordances while exporting
    ------------------------------------------------------------------------- */
 
@@ -1061,4 +1108,19 @@ body[data-theme='oscuro'] .copy-btn {
 .export-mode .event-chip:hover {
   filter: saturate(0.92);
   transform: none;
+}
+
+/* -------------------------------------------------------------------------
+   Reduced motion (S12): whoever asks the system for less movement gets a
+   still app — hover lifts, transitions and any animation are switched off.
+   ------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
 }

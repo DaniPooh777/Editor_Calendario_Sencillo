@@ -3,7 +3,7 @@
 import './style.css';
 import { copyCalendarImage } from './capture';
 import { addDaysISO, daysBetweenISO, isoWeekday, monthKey, occurrenceIndex, resolveOccurrence, toISO, toTimeInputValue } from './calendar';
-import { renderAll, renderBrush, renderGrid, renderNotes, renderTitle, stripTags } from './render';
+import { focusGridCell, renderAll, renderBrush, renderGrid, renderNotes, renderTitle, setRovingCell, stripTags } from './render';
 import { installNotesColumnLayout, scheduleNotesLayout } from './notes-columns';
 import {
   BRUSH_COLORS,
@@ -202,15 +202,22 @@ document.querySelector('.brush')?.addEventListener('click', (e) => {
 
 const copyBtn = el<HTMLButtonElement>('copy-btn');
 const copyLabel = el('copy-btn-label');
+// S12: the copy result is announced to screen readers from its own polite
+// live region (independent of the T5 save status).
+const copyStatusEl = document.getElementById('copy-status');
 copyBtn.addEventListener('click', async () => {
   copyBtn.disabled = true;
   copyLabel.textContent = 'Copiando…';
+  if (copyStatusEl) copyStatusEl.textContent = 'Copiando…';
   try {
     const mode = await copyCalendarImage();
-    copyLabel.textContent = mode === 'clipboard' ? '¡Copiado!' : 'Imagen descargada';
+    const done = mode === 'clipboard' ? '¡Copiado!' : 'Imagen descargada';
+    copyLabel.textContent = done;
+    if (copyStatusEl) copyStatusEl.textContent = done;
   } catch (err) {
     console.error(err);
     copyLabel.textContent = 'Error al copiar';
+    if (copyStatusEl) copyStatusEl.textContent = 'Error al copiar';
   } finally {
     window.setTimeout(() => {
       copyLabel.textContent = 'Copiar Calendario';
@@ -618,12 +625,63 @@ gridEl.addEventListener('click', (e) => {
       // falling back to a fresh resolve keeps continuation bars consistent.
       const occurrenceIso =
         chip.dataset.occurrenceStart ?? resolveOccurrence(ev, cellIso)?.start ?? ev.date;
+      setRovingCell(cellIso);
       openEditDialog(ev, occurrenceIso);
     }
     return;
   }
   const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-iso]');
-  if (cell?.dataset.iso) openCreateDialog(cell.dataset.iso);
+  if (cell?.dataset.iso) {
+    setRovingCell(cell.dataset.iso);
+    openCreateDialog(cell.dataset.iso);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// S10: keyboard operation of the month grid. The roving tabindex lives in
+// render.ts (it must survive renderGrid rebuilds); arrows move within the
+// grid — clamped to it — and Enter opens the create dialog for the day.
+// ---------------------------------------------------------------------------
+
+const GRID_ARROW_DELTAS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7, // one week up
+  ArrowDown: 7, // one week down
+};
+
+gridEl.addEventListener('keydown', (e) => {
+  const target = e.target as HTMLElement;
+  // Only when the cell itself is focused: an event chip keeps Enter for its
+  // own edit dialog and the arrows for its native behaviour.
+  if (!target.dataset.iso || target !== target.closest('[data-iso]')) return;
+
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    openCreateDialog(target.dataset.iso);
+    return;
+  }
+
+  const cells = Array.from(gridEl.querySelectorAll<HTMLElement>('[data-iso]'));
+  const index = cells.indexOf(target);
+  if (index < 0) return;
+
+  let next: number;
+  if (e.key === 'Home' || e.key === 'End') {
+    // Start / end of the current week row.
+    const column = index % 7;
+    next = e.key === 'Home' ? index - column : index + (6 - column);
+  } else {
+    const delta = GRID_ARROW_DELTAS[e.key];
+    if (delta === undefined) return;
+    next = index + delta;
+  }
+  // Moving off the edge stays inside the grid (clamp).
+  next = Math.min(cells.length - 1, Math.max(0, next));
+  const cell = cells[next];
+  if (!cell || cell === target) return;
+  e.preventDefault();
+  focusGridCell(cell);
 });
 
 // Drag & drop: grab a chip (or a continuation bar) and drop it on another

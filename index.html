@@ -24,7 +24,7 @@
 
         <div class="brush">
           <span class="brush-label">Pincel:</span>
-          <button type="button" class="brush-swatch brush-none" data-color="" title="Quitar color">✕</button>
+          <button type="button" class="brush-swatch brush-none" data-color="" title="Quitar color" aria-label="Quitar color del pincel" aria-pressed="false">✕</button>
           <div id="brush-colors" class="brush-colors"></div>
           <span class="brush-hint">(Selecciona un color y clickea una casilla o leyenda)</span>
         </div>
@@ -38,6 +38,10 @@
         </button>
 
         <span id="save-status" class="save-status" data-export-exclude role="status" aria-live="polite" hidden></span>
+
+        <!-- S12: the copy result (¡Copiado! / descarga / error) is announced
+             politely; it is separate from the save status. -->
+        <span id="copy-status" class="copy-status" data-export-exclude role="status" aria-live="polite"></span>
       </header>
 
       <main id="capture-area" class="capture-area">
@@ -45,8 +49,8 @@
 
         <div class="calendar-header">
           <div class="month-nav" data-export-exclude>
-            <button type="button" id="prev-month" class="nav-btn" title="Mes anterior">‹</button>
-            <button type="button" id="next-month" class="nav-btn" title="Mes siguiente">›</button>
+            <button type="button" id="prev-month" class="nav-btn" title="Mes anterior" aria-label="Mes anterior"><span aria-hidden="true">‹</span></button>
+            <button type="button" id="next-month" class="nav-btn" title="Mes siguiente" aria-label="Mes siguiente"><span aria-hidden="true">›</span></button>
           </div>
           <h1 class="month-title">
             <span id="month-name"></span>
@@ -56,16 +60,16 @@
 
         <div class="calendar-layout">
           <section class="grid-wrap">
-            <div class="weekdays" id="weekdays"></div>
-            <div class="grid" id="grid"></div>
+            <div class="weekdays" id="weekdays" role="row"></div>
+            <div class="grid" id="grid" role="grid" aria-label="Calendario del mes"></div>
           </section>
 
           <aside class="notes-panel">
             <h2 class="notes-title">NOTAS</h2>
             <div id="notes-toolbar" class="notes-toolbar" data-export-exclude>
-              <button type="button" class="notes-cmd" data-cmd="bold" title="Negrita (Ctrl+B)"><b>N</b></button>
-              <button type="button" class="notes-cmd" data-cmd="italic" title="Cursiva (Ctrl+I)"><i>C</i></button>
-              <button type="button" class="notes-cmd" data-cmd="underline" title="Subrayado (Ctrl+U)"><u>S</u></button>
+              <button type="button" class="notes-cmd" data-cmd="bold" title="Negrita (Ctrl+B)" aria-label="Negrita (Ctrl+B)"><b aria-hidden="true">N</b></button>
+              <button type="button" class="notes-cmd" data-cmd="italic" title="Cursiva (Ctrl+I)" aria-label="Cursiva (Ctrl+I)"><i aria-hidden="true">C</i></button>
+              <button type="button" class="notes-cmd" data-cmd="underline" title="Subrayado (Ctrl+U)" aria-label="Subrayado (Ctrl+U)"><u aria-hidden="true">S</u></button>
               <select class="notes-font-size" title="Tamaño de letra" aria-label="Tamaño de letra">
                 <option value="" selected>Tamaño</option>
                 <option value="pequena">Pequeña</option>

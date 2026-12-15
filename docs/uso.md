@@ -16,6 +16,23 @@ Esta página explica cómo moverte por el calendario, cómo se crean los eventos
 | Haz clic en el nombre de la leyenda | Edita esa categoría |
 | Haz clic en la muestra de color de la leyenda (con un color de pincel elegido) | Recolorea esa categoría con el color del pincel |
 
+### Manejar el calendario con el teclado
+
+Las casillas se pueden recorrer sin mouse: pulsa `Tab` hasta entrar en la
+grilla (el foco aparece en el día de hoy, o en el día 1 del mes) y muévete con
+las flechas. Todo queda marcado con un borde visible mientras te mueves.
+
+| Tecla | Resultado |
+|-------|-----------|
+| `←` / `→` | Un día a la izquierda / derecha |
+| `↑` / `↓` | Una semana arriba / abajo |
+| `Inicio` / `Fin` | Primer / último día de la semana actual |
+| `Enter` | Crea un evento en la casilla enfocada (igual que el clic) |
+
+Si llegas al borde de la grilla, el foco se queda dentro: no salta a otro mes.
+El botón de la leyenda, los botones de la barra y los controles del diálogo
+también se enfocan con `Tab` y muestran el mismo borde.
+
 ### Crear un evento
 
 En el diálogo rellenas:

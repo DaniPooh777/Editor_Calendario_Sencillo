@@ -1,6 +1,6 @@
 /** DOM rendering. Reads state, writes DOM. Never mutates state. */
 
-import { getMonthGrid, monthKey, MONTHS_ES, resolveOccurrence, WEEKDAYS_ES, type EventSpan } from './calendar';
+import { getMonthGrid, monthKey, MONTHS_ES, resolveOccurrence, toISO, WEEKDAYS_ES, type DayCell, type EventSpan } from './calendar';
 import { renderDecorations } from './decorations';
 import { scheduleNotesLayout } from './notes-columns';
 import { BRUSH_COLORS, type AppState } from './state';
@@ -35,19 +35,35 @@ export function renderTitle(state: AppState): void {
 }
 
 export function renderWeekdays(): void {
-  el('weekdays').innerHTML = WEEKDAYS_ES.map((d) => `<div class="weekday">${d}</div>`).join('');
+  const row = el('weekdays');
+  // S10: the header is the grid's first row; each name is a column header.
+  row.setAttribute('role', 'row');
+  row.innerHTML = WEEKDAYS_ES.map((d) => `<div class="weekday" role="columnheader">${d}</div>`).join('');
 }
+
+/** Spanish names for the brush swatches (S12): the color alone says nothing. */
+const BRUSH_COLOR_NAMES: Record<string, string> = {
+  '#d9c7a7': 'beige',
+  '#c4a484': 'marrón claro',
+  '#a8b894': 'verde suave',
+  '#e8d49a': 'amarillo suave',
+  '#e8b4a0': 'salmón',
+  '#8fb8b8': 'azul verdoso',
+};
 
 export function renderBrush(state: AppState): void {
   const container = el('brush-colors');
   const buttons = BRUSH_COLORS.map(
     (color) =>
-      `<button type="button" class="brush-swatch${state.brushColor === color ? ' active' : ''}" data-color="${color}" style="background:${color}" title="Pincel ${color}"></button>`,
+      `<button type="button" class="brush-swatch${state.brushColor === color ? ' active' : ''}" data-color="${color}" style="background:${color}" title="Pincel ${BRUSH_COLOR_NAMES[color] ?? color}" aria-label="Pincel ${BRUSH_COLOR_NAMES[color] ?? color}" aria-pressed="${state.brushColor === color ? 'true' : 'false'}"></button>`,
   ).join('');
   container.innerHTML = buttons;
 
   const none = document.querySelector<HTMLButtonElement>('.brush-none');
-  if (none) none.classList.toggle('active', state.brushColor === '');
+  if (none) {
+    none.classList.toggle('active', state.brushColor === '');
+    none.setAttribute('aria-pressed', state.brushColor === '' ? 'true' : 'false');
+  }
 }
 
 function eventChip(entry: DayEntry): string {
@@ -86,13 +102,54 @@ interface DayEntry {
   multiDay: boolean;
 }
 
+/**
+ * S10 roving tabindex: the one cell with tabindex="0" that Tab reaches (the
+ * rest stay -1). It starts on today's cell —or the month's first day— and
+ * follows keyboard navigation and clicks.
+ */
+let rovingIso = '';
+
+/** Move the roving tabindex to a cell and focus it (grid key handler). */
+export function focusGridCell(cell: HTMLElement): void {
+  rovingIso = cell.dataset.iso ?? '';
+  setRovingTabindex(el('grid'), rovingIso);
+  cell.focus();
+}
+
+function setRovingTabindex(grid: HTMLElement, iso: string): void {
+  for (const node of grid.querySelectorAll<HTMLElement>('[data-iso]')) {
+    node.tabIndex = node.dataset.iso === iso ? 0 : -1;
+  }
+}
+
+/** Fallback anchor: today when the month shows it, else the month's day 1. */
+function defaultRovingIso(weeks: DayCell[][]): string {
+  const today = toISO(new Date());
+  for (const week of weeks) {
+    for (const cell of week) {
+      if (cell.iso === today) return today;
+    }
+  }
+  return weeks[0]?.find((cell) => cell.inMonth)?.iso ?? weeks[0]?.[0]?.iso ?? '';
+}
+
 export function renderGrid(state: AppState): void {
   const grid = el('grid');
   const weeks = getMonthGrid(state.year, state.monthIndex);
 
+  // Focus must survive the rebuild: remember what the keyboard user was on
+  // (a cell or a chip inside one) and hand the focus back after the swap.
+  const active = document.activeElement;
+  const activeIso =
+    active instanceof HTMLElement && grid.contains(active)
+      ? (active.closest('[data-iso]') as HTMLElement | null)?.dataset.iso ?? ''
+      : '';
+
   grid.innerHTML = weeks
     .map((week) =>
-      week
+      // S10 grid semantics: each week is a row; display:contents keeps the
+      // cells laid out by the grid container itself (see .grid-row).
+      `<div class="grid-row" role="row">${week
         .map((cell) => {
           // Every event covering this day: multi-day ranges and recurring
           // series included. The run's first day gets the chip/fill label,
@@ -136,15 +193,39 @@ export function renderGrid(state: AppState): void {
             ? ` style="background:${fillEvent.ev.noBg ? 'transparent' : esc(fillEvent.ev.color ?? '')}"`
             : '';
           const multiDayStrip = multiDayHtml ? `<div class="cell-allday">${multiDayHtml}</div>` : '';
-          return `<div class="${classes.join(' ')}" data-iso="${cell.iso}"${fillStyle}>
+          // S10: readable name for screen readers — full date + event count.
+          const eventCount = dayEntries.length;
+          const countLabel =
+            eventCount === 0
+              ? ''
+              : eventCount === 1
+                ? ', 1 evento'
+                : `, ${eventCount} eventos`;
+          const ariaLabel = `${cell.day} de ${MONTHS_ES[state.monthIndex].toLowerCase()}${countLabel}`;
+          return `<div class="${classes.join(' ')}" data-iso="${cell.iso}" role="gridcell" aria-label="${esc(ariaLabel)}"${fillStyle}>
             <span class="day-num">${cell.day}</span>
             ${multiDayStrip}
             <div class="cell-events">${eventsHtml}</div>
           </div>`;
         })
-        .join(''),
+        .join('')}</div>`,
     )
     .join('');
+
+  // S10: exactly one cell is tabbable, and a keyboard user keeps their place
+  // through re-renders (month change, dialog close, drag & drop, …).
+  const cells = Array.from(grid.querySelectorAll<HTMLElement>('[data-iso]'));
+  const targetIso =
+    (activeIso && cells.some((c) => c.dataset.iso === activeIso) && activeIso) ||
+    (rovingIso && cells.some((c) => c.dataset.iso === rovingIso) && rovingIso) ||
+    defaultRovingIso(weeks);
+  if (targetIso) {
+    setRovingTabindex(grid, targetIso);
+    rovingIso = targetIso;
+    if (activeIso) {
+      cells.find((c) => c.dataset.iso === activeIso)?.focus();
+    }
+  }
 }
 
 /** Legend categories are scoped to the displayed month. */
@@ -160,7 +241,7 @@ export function renderLegend(state: AppState): void {
       (cat) => `<div class="legend-item" data-cat-id="${esc(cat.id)}" title="Clic en el nombre para editar · Con el pincel, clic en el cuadrito de color">
         <span class="legend-swatch" style="background:${esc(cat.color)}"></span>
         <span class="legend-name">${esc(cat.name)}</span>
-        <button type="button" class="legend-delete" data-cat-delete="${esc(cat.id)}" data-export-exclude title="Eliminar">×</button>
+        <button type="button" class="legend-delete" data-cat-delete="${esc(cat.id)}" data-export-exclude title="Eliminar" aria-label="Eliminar categoría">×</button>
       </div>`,
     )
     .join('');
@@ -206,15 +287,25 @@ export function applySeason(state: AppState): void {
   const dark = state.theme === 'oscuro';
   themeBtn.textContent = dark ? '☀️' : '🌙';
   themeBtn.title = dark ? 'Modo claro' : 'Modo oscuro';
+  themeBtn.setAttribute('aria-label', themeBtn.title);
 }
 
 /** Full UI refresh from state. */
 export function renderAll(state: AppState): void {
   renderTitle(state);
   renderBrush(state);
+  // The weekday header row exists to sit over the grid columns (roles per
+  // S10); it was generated but never rendered until now.
+  renderWeekdays();
   renderGrid(state);
   renderLegend(state);
   renderNotes(state);
   renderDecorations(state.season);
   applySeason(state);
+}
+
+/** Give the roving tabindex to a clicked cell (mouse users too). */
+export function setRovingCell(iso: string): void {
+  rovingIso = iso;
+  setRovingTabindex(el('grid'), iso);
 }
