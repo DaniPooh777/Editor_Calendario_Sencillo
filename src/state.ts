@@ -28,8 +28,10 @@ export interface CalendarEvent {
   noBg?: boolean;
   /** Optional last day (YYYY-MM-DD): the event spans every day in between. */
   endDate?: string;
-  /** Optional repetition from `date`: same weekday or same day of the month. */
-  recurrence?: 'semanal' | 'mensual';
+  /** Optional repetition from `date`: same weekday, same day of the month or yearly. */
+  recurrence?: 'semanal' | 'mensual' | 'anual';
+  /** Optional last date of the series (YYYY-MM-DD): occurrences stop after it. */
+  recurrenceUntil?: string;
   /**
    * Weekdays a weekly series lands on, `isoWeekday` style (0 = Monday … 6 =
    * Sunday). Empty or missing keeps the old rule: the weekday of `date`.
@@ -90,7 +92,67 @@ export function defaultState(): AppState {
   };
 }
 
-/** Merge any stored shape (including legacy formats) into a full AppState. */
+/** True when `value` is a real calendar date in ISO YYYY-MM-DD form. */
+function isIsoDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const roundTrip = new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10);
+  return roundTrip === value;
+}
+
+/** Colors are palette hex strings like `#a8b894` (3/4/6/8 hex digits). */
+function isValidColor(value: unknown): value is string {
+  return typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+}
+
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+const RECURRENCES = ['semanal', 'mensual', 'anual'] as const;
+
+/**
+ * Return a well-shaped CalendarEvent from arbitrary stored data, or null when
+ * the event is unusable (broken title, date or color). Optional fields with a
+ * wrong shape are dropped individually so one bad extra never discards a
+ * good event.
+ */
+function sanitizeEvent(raw: unknown): CalendarEvent | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const ev = raw as Partial<CalendarEvent> & Record<string, unknown>;
+
+  if (typeof ev.title !== 'string' || ev.title === '') return null;
+  if (!isIsoDate(ev.date)) return null;
+  if (!isValidColor(ev.color)) return null;
+
+  const clean: CalendarEvent = {
+    id: typeof ev.id === 'string' && ev.id !== '' ? ev.id : uid(),
+    date: ev.date,
+    title: ev.title,
+    color: ev.color,
+  };
+  if (typeof ev.time === 'string' && ev.time !== '') clean.time = ev.time;
+  if (ev.fill === true) clean.fill = true;
+  if (ev.noBg === true) clean.noBg = true;
+  if (isIsoDate(ev.endDate)) clean.endDate = ev.endDate;
+  if (typeof ev.recurrence === 'string' && (RECURRENCES as readonly string[]).includes(ev.recurrence)) {
+    clean.recurrence = ev.recurrence as (typeof RECURRENCES)[number];
+  }
+  if (isIsoDate(ev.recurrenceUntil)) clean.recurrenceUntil = ev.recurrenceUntil;
+  if (Array.isArray(ev.recurrenceDays)) {
+    const days = (ev.recurrenceDays as unknown[]).filter(
+      (day): day is number => typeof day === 'number' && Number.isInteger(day) && day >= 0 && day <= 6,
+    );
+    if (days.length > 0) clean.recurrenceDays = days;
+  }
+  if (isPositiveInt(ev.recurrenceInterval)) clean.recurrenceInterval = ev.recurrenceInterval;
+  if (isPositiveInt(ev.recurrenceCount)) clean.recurrenceCount = ev.recurrenceCount;
+  return clean;
+}
+
+/**
+ * Merge any stored shape (including legacy formats) into a full AppState.
+ * Damaged data never throws: invalid events are dropped, the rest survives.
+ */
 function normalizeState(parsed: Partial<AppState> & {
   notes?: unknown;
   categories?: unknown;
@@ -136,7 +198,9 @@ function normalizeState(parsed: Partial<AppState> & {
     ...base,
     ...parsed,
     categories,
-    events: Array.isArray(parsed.events) ? parsed.events : [],
+    events: Array.isArray(parsed.events)
+      ? parsed.events.map(sanitizeEvent).filter((event): event is CalendarEvent => event !== null)
+      : [],
     notesByMonth,
     brushColor: typeof parsed.brushColor === 'string' ? parsed.brushColor : base.brushColor,
     theme: parsed.theme === 'oscuro' ? 'oscuro' : 'claro',
@@ -179,6 +243,15 @@ export async function fetchServerState(): Promise<{ savedAt: string; state: AppS
   }
 }
 
+/** Read one localStorage entry, or null when storage is blocked (private mode). */
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Boot-time load: use whichever copy is newest, disk or localStorage.
  * When localStorage wins, the disk copy is healed immediately so a later
@@ -186,8 +259,8 @@ export async function fetchServerState(): Promise<{ savedAt: string; state: AppS
  */
 export async function loadStateSmart(): Promise<AppState> {
   const server = await fetchServerState();
-  const rawLocal = localStorage.getItem(STORAGE_KEY);
-  const localSavedAt = localStorage.getItem(SAVED_AT_KEY) ?? '';
+  const rawLocal = readStorage(STORAGE_KEY);
+  const localSavedAt = readStorage(SAVED_AT_KEY) ?? '';
 
   if (!server) return loadState();
   if (rawLocal === null || server.savedAt >= localSavedAt) return server.state;
@@ -201,24 +274,92 @@ export async function loadStateSmart(): Promise<AppState> {
 let pushTimer: ReturnType<typeof setTimeout> | undefined;
 let lastPushedJson = '';
 
-function pushToServer(json: string, savedAt: string): void {
-  if (json === lastPushedJson) return;
-  lastPushedJson = json;
-  void fetch(SERVER_STATE_URL, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    // Re-parse so the file always holds a well-formed { savedAt, state }.
-    body: JSON.stringify({ savedAt, state: JSON.parse(json) }),
-  }).catch(() => {
-    // Server down or dev mode without the API: localStorage still holds the data.
-    lastPushedJson = '';
-  });
+/** What the save is doing right now; the UI renders «Guardado» / «No se pudo guardar». */
+export type SaveStatus = 'guardando' | 'guardado' | 'error';
+
+const statusListeners = new Set<(status: SaveStatus) => void>();
+
+/** Subscribe to save progress. Returns the unsubscribe function. */
+export function onSaveStatus(cb: (status: SaveStatus) => void): () => void {
+  statusListeners.add(cb);
+  return () => {
+    statusListeners.delete(cb);
+  };
 }
+
+function notifySaveStatus(status: SaveStatus): void {
+  for (const cb of [...statusListeners]) {
+    try {
+      cb(status);
+    } catch {
+      // A broken listener must never stop the save itself.
+    }
+  }
+}
+
+/** A failed PUT is retried this many times (bounded, with a small backoff). */
+const MAX_PUSH_ATTEMPTS = 3;
+const PUSH_RETRY_BACKOFF_MS = 400;
+
+let inFlightPush: Promise<void> = Promise.resolve();
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolveDelay) => setTimeout(resolveDelay, ms));
+}
+
+function pushToServer(json: string, savedAt: string): Promise<void> {
+  if (json === lastPushedJson) return Promise.resolve();
+  lastPushedJson = json;
+  const attempt = async (): Promise<void> => {
+    for (let tries = 1; tries <= MAX_PUSH_ATTEMPTS; tries++) {
+      try {
+        const res = await fetch(SERVER_STATE_URL, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          // Re-parse so the file always holds a well-formed { savedAt, state }.
+          body: JSON.stringify({ savedAt, state: JSON.parse(json) }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        notifySaveStatus('guardado');
+        return;
+      } catch {
+        if (tries === MAX_PUSH_ATTEMPTS) {
+          // Server down or dev mode without the API: forget this copy so a
+          // later save retries, and let the UI show «No se pudo guardar».
+          lastPushedJson = '';
+          notifySaveStatus('error');
+          return;
+        }
+        await delay(PUSH_RETRY_BACKOFF_MS * tries);
+      }
+    }
+  };
+  inFlightPush = attempt();
+  return inFlightPush;
+}
+
+let pendingPush: { json: string; savedAt: string } | null = null;
 
 function scheduleServerPush(json: string, savedAt: string): void {
   if (json === lastPushedJson) return;
+  pendingPush = { json, savedAt };
   clearTimeout(pushTimer);
-  pushTimer = setTimeout(() => pushToServer(json, savedAt), SERVER_PUSH_DEBOUNCE_MS);
+  pushTimer = setTimeout(() => {
+    pendingPush = null;
+    void pushToServer(json, savedAt);
+  }, SERVER_PUSH_DEBOUNCE_MS);
+}
+
+/**
+ * Send any pending debounced save right now (used when the tab is being
+ * closed or hidden) and wait for the in-flight push to settle.
+ */
+export async function flushPendingSave(): Promise<void> {
+  clearTimeout(pushTimer);
+  const pending = pendingPush;
+  pendingPush = null;
+  if (pending) void pushToServer(pending.json, pending.savedAt);
+  await inFlightPush;
 }
 
 /** Persist a change: instantly to localStorage, shortly after to disk. */
@@ -231,7 +372,18 @@ export function saveState(state: AppState): void {
   } catch {
     // Private mode / quota: the server push below becomes the only copy.
   }
+  notifySaveStatus('guardando');
   scheduleServerPush(json, savedAt);
+}
+
+// A change may still be pending when the tab goes away: send it before the
+// page is discarded instead of losing it to the debounce.
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  const flushNow = (): void => {
+    void flushPendingSave();
+  };
+  window.addEventListener('pagehide', flushNow);
+  window.addEventListener('beforeunload', flushNow);
 }
 
 /** Stable-enough unique id for events and categories. */

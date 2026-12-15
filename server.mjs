@@ -13,7 +13,7 @@ import { createServer } from 'node:http';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -44,6 +44,46 @@ function send(res, status, body, type = 'text/plain; charset=utf-8') {
   res.end(body);
 }
 
+// --- Event validation (S7): a damaged payload must never reach the disk. ----
+
+/** True when `value` is a real calendar date in ISO YYYY-MM-DD form. */
+function isIsoDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+}
+
+/** Colors are palette hex strings like `#a8b894` (3/4/6/8 hex digits). */
+function isValidColor(value) {
+  return typeof value === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+}
+
+function isPositiveInt(value) {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+const RECURRENCES = new Set(['semanal', 'mensual', 'anual']);
+
+/** Same shapes the client-side sanitizer in src/state.ts accepts. */
+function isValidEvent(ev) {
+  if (!ev || typeof ev !== 'object' || Array.isArray(ev)) return false;
+  if (typeof ev.title !== 'string' || ev.title === '') return false;
+  if (!isIsoDate(ev.date)) return false;
+  if (!isValidColor(ev.color)) return false;
+  if (ev.time !== undefined && typeof ev.time !== 'string') return false;
+  if (ev.fill !== undefined && typeof ev.fill !== 'boolean') return false;
+  if (ev.noBg !== undefined && typeof ev.noBg !== 'boolean') return false;
+  if (ev.endDate !== undefined && !isIsoDate(ev.endDate)) return false;
+  if (ev.recurrence !== undefined && !RECURRENCES.has(ev.recurrence)) return false;
+  if (ev.recurrenceUntil !== undefined && !isIsoDate(ev.recurrenceUntil)) return false;
+  if (ev.recurrenceDays !== undefined) {
+    if (!Array.isArray(ev.recurrenceDays)) return false;
+    if (!ev.recurrenceDays.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)) return false;
+  }
+  if (ev.recurrenceInterval !== undefined && !isPositiveInt(ev.recurrenceInterval)) return false;
+  if (ev.recurrenceCount !== undefined && !isPositiveInt(ev.recurrenceCount)) return false;
+  return true;
+}
+
 /** Read a request body with a hard size cap. */
 function readBody(req) {
   return new Promise((resolveBody, reject) => {
@@ -63,8 +103,26 @@ function readBody(req) {
   });
 }
 
-/** Write via temp file + rename so a crash can never leave a half-written state. */
+/**
+ * Rotate automatic backups of `dataFile` (datos-calendario.json.bak-1..3):
+ * the current content moves to bak-1, the old bak-1 to bak-2, the old bak-2
+ * to bak-3 and the old bak-3 is discarded. Exported so tests can drive it
+ * against a scratch file; never touches more than those four paths.
+ */
+export async function rotateBackups(dataFile) {
+  const bak = (n) => `${dataFile}.bak-${n}`;
+  for (let n = 3; n >= 1; n--) {
+    const from = n === 1 ? dataFile : bak(n - 1);
+    if (existsSync(from)) {
+      await rename(from, bak(n));
+    }
+  }
+}
+
+/** Write via temp file + rename so a crash can never leave a half-written state.
+ *  The previous copies are rotated into datos-calendario.json.bak-1..3 first. */
 async function saveStateToDisk(body) {
+  await rotateBackups(DATA_FILE);
   const tmp = `${DATA_FILE}.tmp`;
   await writeFile(tmp, body, 'utf8');
   await rename(tmp, DATA_FILE);
@@ -120,6 +178,10 @@ async function handle(req, res) {
           send(res, 400, JSON.stringify({ error: 'invalid-state' }), 'application/json; charset=utf-8');
           return;
         }
+        if (!Array.isArray(parsed.state.events) || !parsed.state.events.every(isValidEvent)) {
+          send(res, 400, JSON.stringify({ error: 'invalid-events' }), 'application/json; charset=utf-8');
+          return;
+        }
         await saveStateToDisk(body);
         send(res, 204, '');
       } catch (err) {
@@ -148,16 +210,22 @@ const server = createServer((req, res) => {
   });
 });
 
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.log(`El puerto ${PORT} ya esta en uso: el calendario ya se esta ejecutando.`);
-    process.exit(0);
-  }
-  console.error(err);
-  process.exit(1);
-});
+// Only start listening when run directly (`node server.mjs`, as the
+// abrir-calendario launchers do); importing the module (tests) must not open
+// a port.
+const isMain = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+if (isMain) {
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.log(`El puerto ${PORT} ya esta en uso: el calendario ya se esta ejecutando.`);
+      process.exit(0);
+    }
+    console.error(err);
+    process.exit(1);
+  });
 
-server.listen(PORT, HOST, () => {
-  console.log(`Calendario corriendo en http://localhost:${PORT}`);
-  console.log(`Los datos se guardan en: ${DATA_FILE}`);
-});
+  server.listen(PORT, HOST, () => {
+    console.log(`Calendario corriendo en http://localhost:${PORT}`);
+    console.log(`Los datos se guardan en: ${DATA_FILE}`);
+  });
+}

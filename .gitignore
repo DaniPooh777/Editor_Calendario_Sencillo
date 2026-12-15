@@ -5,6 +5,7 @@ dist
 .DS_Store
 datos-calendario.json
 datos-calendario.json.tmp
+datos-calendario.json.bak-*
 .engram
 .atl
 *.desktop
