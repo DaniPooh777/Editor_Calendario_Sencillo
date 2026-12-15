@@ -150,11 +150,25 @@ body {
   background: var(--cell-hover);
 }
 
-/* Save status (S4): a quiet line that says whether the last change reached the
-   disk. Green when saved, warm red on failure; readable in both themes. */
+/* Save status (S4, S18): a quiet floating pill fixed to the bottom-right
+   corner of the window, outside the toolbar flow — showing «Guardando…» /
+   «Guardado» / «No se pudo guardar» never changes the toolbar's width or
+   height. Green when saved, warm red on failure; readable in both themes. It
+   never catches clicks (pointer-events: none), stays out of the exported PNG
+   (data-export-exclude in index.html) and is hidden in print (@media print). */
 .save-status {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  pointer-events: none;
   font-size: 13.5px;
   font-weight: 600;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 4px 14px rgba(30, 28, 22, 0.16);
   color: #4d7c5f;
 }
 
@@ -388,7 +402,10 @@ body[data-theme='oscuro'] .save-status-error {
   text-align: center;
   font-size: 14px;
   color: var(--ink-soft);
-  border-bottom: 1.5px solid var(--ink);
+  /* S17: a soft line in the cells' own colour instead of the hard var(--ink)
+     line (black in light mode, light in dark mode) the user flagged. The row
+     keeps the same padding, so it stays aligned over the 7 grid columns. */
+  border-bottom: 1px solid var(--line);
 }
 
 .grid {
@@ -850,6 +867,44 @@ body[data-theme='oscuro'] .save-status-error {
   background: rgba(30, 28, 22, 0.4);
 }
 
+/* S16: the event dialog carries many fields, so it widens to fit them — never
+   past the viewport — and its short paired fields (Fecha de inicio / Hasta,
+   Repetir / Repetir (veces), Hasta (fecha) / Cada (semanas), the two
+   checkboxes) sit side by side in two columns. Long controls (title, time,
+   scope question, error) and the footer span the full width instead. Vertical
+   scrolling inside the dialog stays allowed. The small category dialog keeps
+   the compact width it needs. */
+#event-dialog {
+  width: min(720px, calc(100vw - 32px));
+  /* The default UA height cap would silently overflow the form past the
+     dialog's bottom edge (the clipped footer the user saw); scrolling inside
+     keeps every row reachable, footer included. */
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+#event-dialog .dialog-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+
+/* Full-width rows: the heading, the long controls and the footer. Fields
+   marked .field-wide span both columns; the paired ones auto-place one per
+   column in DOM order. A field hidden with [hidden] (display: none) frees its
+   column, so the remaining pair partner simply sits alone on its half. */
+#event-dialog .dialog-heading,
+#event-dialog .field-wide {
+  grid-column: 1 / -1;
+}
+
+/* Narrow window: one column, so every field stays readable and usable. */
+@media (max-width: 559px) {
+  #event-dialog .dialog-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .dialog-form {
   display: flex;
   flex-direction: column;
@@ -1000,6 +1055,9 @@ body[data-theme='oscuro'] .dialog-error {
   align-items: center;
   gap: 10px;
   margin-top: 4px;
+  /* S16: on a narrow window the four buttons wrap to a second line instead of
+     being clipped — Guardar always stays fully inside the dialog. */
+  flex-wrap: wrap;
 }
 
 .dialog-spacer {

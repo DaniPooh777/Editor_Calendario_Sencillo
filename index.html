@@ -94,11 +94,11 @@
         <h3 id="event-dialog-heading" class="dialog-heading">Nuevo evento</h3>
         <input type="hidden" id="event-iso" />
         <input type="hidden" id="event-id" />
-        <label class="field">
+        <label class="field field-wide">
           Título
           <input type="text" id="event-title" class="input" maxlength="80" required autocomplete="off" />
         </label>
-        <label class="field">
+        <label class="field field-wide">
           Hora (opcional)
           <input type="time" id="event-time" class="input" step="60" />
         </label>
@@ -159,10 +159,6 @@
             <label class="day-toggle"><input type="checkbox" value="6" /><span>D</span></label>
           </div>
         </div>
-        <label class="field">
-          Color
-          <input type="color" id="event-color" class="color-input" value="#c4a484" />
-        </label>
         <label class="field field-check">
           <input type="checkbox" id="event-fill" />
           Colorear toda la casilla
@@ -171,7 +167,11 @@
           <input type="checkbox" id="event-nobg" />
           Sin fondo (solo el texto)
         </label>
-        <div class="field field-scope" id="event-scope-field" hidden>
+        <label class="field">
+          Color
+          <input type="color" id="event-color" class="color-input" value="#c4a484" />
+        </label>
+        <div class="field field-scope field-wide" id="event-scope-field" hidden>
           <span class="field-label">¿Solo esta fecha o todas las de la serie?</span>
           <label class="field-check">
             <input type="radio" name="event-scope" value="single" />
@@ -182,8 +182,8 @@
             Todas las de la serie
           </label>
         </div>
-        <div id="event-error" class="dialog-error" role="alert" hidden></div>
-        <div class="dialog-actions">
+        <div id="event-error" class="dialog-error field-wide" role="alert" hidden></div>
+        <div class="dialog-actions field-wide">
           <button type="button" id="event-delete" class="btn btn-danger">Eliminar</button>
           <button type="button" id="event-duplicate" class="btn" hidden>Duplicar</button>
           <span class="dialog-spacer"></span>

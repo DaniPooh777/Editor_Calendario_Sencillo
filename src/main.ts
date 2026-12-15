@@ -35,9 +35,11 @@ function commit(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Save status (S4): a small toolbar line that tells whether the last change
-// reached the disk («Guardado» / «Guardando…» / «No se pudo guardar»). Excluded
-// from the exported image and announced politely to screen readers.
+// Save status (S4, S18): a floating pill fixed to the bottom-right corner of
+// the window — outside the toolbar flow, so showing it never changes the
+// toolbar's size — that tells whether the last change reached the disk
+// («Guardado» / «Guardando…» / «No se pudo guardar»). Excluded from the
+// exported image and announced politely to screen readers.
 // ---------------------------------------------------------------------------
 
 const saveStatusEl = document.getElementById('save-status');
