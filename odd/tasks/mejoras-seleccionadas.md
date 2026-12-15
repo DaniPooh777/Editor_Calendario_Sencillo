@@ -1,0 +1,107 @@
+# Mejoras seleccionadas de la tabla `mejoras-calendario` — Editor de Calendario Sencillo
+
+Objetivo: implementar las 15 filas que el usuario seleccionó en la tabla de propuestas (v4): correcciones de datos y de entrada, guardado con aviso, copias de seguridad, edición de una sola ocurrencia, teclado, accesibilidad, estética y dos funciones nuevas (duplicar evento, repetición anual / hasta fecha).
+Entrega: commits work-unit en la rama `feature/mejoras-seleccionadas`, sin push ni PR salvo pedido. Tests con `npm test` (`node --test`), más build (`tsc` + `vite build`) y revisión de código donde no hay automatización DOM.
+
+## Specs
+
+Cada spec cita verbatim la fila aprobada de la tabla (columnas «Qué se propone» / «Explicado fácil»).
+
+### S1 — Avisar si la fecha final queda antes del inicio
+Cita: "Avisar si la fecha final queda antes del inicio"
+Cita: "Si elegís una fecha final anterior a la del inicio, hoy la app descarta el rango sin decir nada y te queda un evento de un solo día. Se avisaría en el momento, con un mensaje claro en el diálogo."
+- En el diálogo de evento, si `Hasta` tiene valor y es anterior a la fecha de inicio, se muestra un mensaje de error visible y el diálogo no se cierra. No se guarda el evento con el rango descartado.
+
+### S2 — Que un evento largo repetido no se corte
+Cita: "Que un evento largo repetido no se corte"
+Cita: "Un evento de varios días que se repite (por ejemplo, una semana entera cada mes) hoy pierde la franja a mitad de camino si dura más que el período que se repite. Se dibujaría completo siempre."
+- `occurrenceStartRaw` no limita el lookback a 7/31 días: un rango repetido se dibuja completo en todas sus fechas. El cálculo sigue siendo acotado (no un bucle abierto).
+
+### S3 — Texto legible en modo oscuro
+Cita: "Texto legible en modo oscuro"
+Cita: "En modo oscuro, el texto de las casillas pintadas y de algunos eventos se ve con poco contraste, porque el color del texto no se adapta al fondo. El texto se aclararía u oscurecería solo según el color que tenga debajo."
+- El texto de una celda pintada y de un evento con color se elige por la luminancia del color de fondo (oscuro sobre claro, claro sobre oscuro), también en modo oscuro; el hover de eventos sin fondo deja de ser blanco en oscuro.
+
+### S4 — Avisar cuando un cambio no se guardó
+Cita: "Avisar cuando un cambio no se guardó"
+Cita: "Si cerrás la pestaña justo después de un cambio, o el servidor no está corriendo, hoy nadie te avisa de que ese último cambio no llegó al archivo. Se reintentaría y se mostraría un cartelito: «Guardado» o «No se pudo guardar»."
+- El guardado pendiente se envía al cerrar la pestaña (sin esperar el debounce), un fallo se reintenta y se muestra un estado visible que distingue guardado de no guardado.
+
+### S5 — Copias de seguridad automáticas
+Cita: "Copias de seguridad automáticas"
+Cita: "Antes de cada guardado, el servidor haría una copia de las últimas tres versiones del archivo. Si algo se estropea, volvés atrás sin hacer nada."
+- Antes de escribir `datos-calendario.json`, el servidor rota como máximo 3 copias (`datos-calendario.json.bak-1..3`) y no acumula más.
+
+### S6 — Que la app abra siempre, incluso en ventana privada
+Cita: "Que la app abra siempre, incluso en ventana privada"
+Cita: "En ventanas privadas o navegadores muy restrictivos, hoy la app puede quedar en blanco al abrir. Se arrancaría igual, solo que sin recordar el último estado entre sesiones."
+- La lectura de `localStorage` al arrancar está protegida: si el navegador la bloquea, la app arranca con el estado del servidor / por defecto y no lanza error.
+
+### S7 — Revisar los datos antes de usarlos
+Cita: "Revisar los datos antes de usarlos"
+Cita: "Hoy, si el archivo de datos llega dañado o con un evento a medio escribir, la app lo acepta igual. Se revisaría que cada evento tenga sentido antes de usarlo."
+- Al normalizar el estado y al recibir el `PUT /api/state`, se validan los eventos (título, fecha ISO, colores y campos opcionales con su forma) y se descartan los inválidos sin romper la app.
+
+### S8 — Cambiar solo un día de una serie
+Cita: "Cambiar solo un día de una serie"
+Cita: "Si un evento se repite todas las semanas y querés cambiar solo el de esta semana, hoy se edita la serie entera. Se preguntaría: «¿solo esta fecha o todas las de la serie?»."
+- Al editar o borrar una ocurrencia de una serie, el diálogo pregunta «¿Solo esta fecha o todas las de la serie?» y aplica el cambio solo a esa fecha (excepción guardada en el evento) o a la serie completa.
+
+### S9 — Cambiar la fecha de inicio sin arrastrar
+Cita: "Cambiar la fecha de inicio sin arrastrar"
+Cita: "Hoy la fecha de inicio de un evento solo se cambia arrastrándolo a otro día. Se agregaría un campo de fecha en el diálogo de edición."
+- El diálogo de edición tiene un campo de fecha de inicio editable que reemplaza a la fecha original del evento.
+
+### S10 — Manejar el calendario con el teclado
+Cita: "Manejar el calendario con el teclado"
+Cita: "Poder recorrer las casillas con las flechas del teclado, crear un evento con Enter y ver siempre dónde está el cursor. Hoy hay que hacer clic con el mouse."
+- Las casillas son enfocables: flechas recorren la grilla, Enter abre el diálogo de creación en ese día, y el foco se ve siempre.
+
+### S11 — Rehacer y deshacer todo
+Cita: "Rehacer y deshacer todo"
+Cita: "Además de deshacer (Ctrl+Z), poder rehacer (Ctrl+Shift+Z) y deshacer también los cambios en las notas, la estación y el modo claro/oscuro."
+- `Ctrl+Z` deshace y `Ctrl+Shift+Z` / `Ctrl+Y` rehace, incluyendo notas por mes, estación y tema.
+
+### S12 — Nombres y avisos para lectores de pantalla
+Cita: "Nombres y avisos para lectores de pantalla"
+Cita: "Poner nombres legibles a los botones que solo son un ícono, avisar en voz alta a los lectores de pantalla el resultado de copiar, marcar bien el foco del teclado y quitar las animaciones a quien las tenga desactivadas en su sistema."
+- Botones de icono con `aria-label`, resultado de copiar en región `aria-live`, `:focus-visible` global y `prefers-reduced-motion` respetado.
+
+### S13 — Duplicar un evento
+Cita: "Duplicar un evento"
+Cita: "Ctrl+D copia un evento al día que elijas, para no volver a escribir título, hora y color."
+- `Ctrl+D` sobre un evento (o botón en el diálogo) duplica título, hora, color y opciones en el día que se elija.
+
+### S14 — Repetir hasta una fecha o una vez al año
+Cita: "Repetir hasta una fecha o una vez al año"
+Cita: "Además de «cada X veces», poder elegir una fecha de fin para la serie, y poder repetir una vez al año (por ejemplo, un cumpleaños)."
+- La repetición suma «todos los años» y una fecha de fin opcional (`recurrenceUntil`) que corta la serie, además del límite por cantidad.
+
+### S15 — Imprimir el mes en A4
+Cita: "Imprimir el mes en A4"
+Cita: "Al apretar Ctrl+P, el mes saldría prolijo en una hoja A4 horizontal, sin la barra de herramientas ni las decoraciones de la estación."
+- Reglas `@media print`: A4 horizontal, sin barra de herramientas ni decoraciones, el calendario y las notas completos.
+
+## Tasks
+
+- T1 · S2, S14 · `src/calendar.ts` + `tests/calendar.test.ts` (lógica pura: lookback sin tope, repetición anual, `recurrenceUntil`) · worker · commit: 409d128
+- T2 · S4, S5, S6, S7 · `src/state.ts`, `server.mjs`, `tests/state.test.ts`, `tests/server-backup.test.ts` (localStorage protegido, validación de estado/eventos en cliente y en PUT, respaldo rotativo, flush/reintento de guardado) · worker · commit: 3d5c655
+- T3 · S8 · `src/calendar.ts`, `src/state.ts`, `tests/occurrence-overrides.test.ts` (modelo de excepciones por fecha sobre una serie) · worker · commit: ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1364.15304
+ffc04e5 — Risk item 1 (formato de datos guardado)
+- T4 · S1, S9, S13, S14 · `index.html`, `src/main.ts`, `src/style.css` (diálogo: aviso de Hasta inválido, fecha de inicio, duplicar, campos de repetición anual y hasta fecha) · worker · commit: d15d92e
+- T5 · S4, S8 · `src/main.ts`, `src/render.ts`, `src/index.html`, `src/style.css` (indicador de guardado y pregunta «¿Solo esta fecha o todas las de la serie?») · worker · commit: 70eacdc
+- T6 · S10, S12 · `src/render.ts`, `src/main.ts`, `src/style.css`, `index.html` (teclado en la grilla, aria-label, aria-live, focus-visible, reduced-motion) · worker · commit: e912b32
+- T7 · S11 · `src/main.ts` (pila de deshacer/rehacer con notas, estación y tema) · worker · commit: 06418f7
+- T8 · S3, S15 · `src/style.css`, `src/render.ts` (contraste por luminancia y `@media print`) · worker · commit: b1242fe
+
+## Log
+
+- L1 (usuario): "Quiero que me propongas implementaciones para el calendario, ya sea calidad de vida, funcionalidades, correcciones, estética..."
+- L2 (usuario): "Quiero que las propuestas la puedan entender cualquiera y que estén explicados fácilmente"
+- L3 (usuario, selección en la tabla `mejoras-calendario` v4): filas seleccionadas = `hasta-invalido, multidia-repetido, contraste-oscuro, guardado, respaldo-rotativo, localstorage-guard, validar-entrada, ocurrencia-unica, fecha-inicio, teclado-grilla, redo-undo, aria-foco, duplicar-evento, repeticion-avanzada, print`; no seleccionadas: `hora-perdida`, `ics`, `fuentes-tokens`, `performance`.
+- L4 (verificación independiente de T3, `gentle-ai-verify`): veredicto PASS para S8 con dos advertencias. Advertencia 1 corregida: al resolver una ocurrencia posterior de una serie de varios días, `endDate` base quedaba absoluto (`endDate < date`); se desplaza por los mismos días que `date` (commit d41d507, test de regresión en tests/occurrence-overrides.test.ts). Advertencia 2 (título con solo espacios) es consistente con la regla de `sanitizeEvent` y se deja igual.
+- L5 (cierre, 2026-12-15): las 15 filas seleccionadas quedaron implementadas y verificadas. Evidencia del padre sobre copia aislada (dist + server.mjs + copia de los datos reales en /tmp, puerto 5193, borrada al terminar): días de la semana visibles («Lunes … Domingo», 754px = ancho de la grilla, 33px de alto, sin desbordes), diálogo con «Fecha de inicio», repetición con «Todos los años» y campo «Hasta (fecha)» que aparece al elegir repetición, teclado 2027-01-12 → ArrowRight 2027-01-13 → ArrowDown 2027-01-20 y Enter abre «Nuevo evento» con 2027-01-20, y tras cambiar el tema el cartel muestra «Guardado» (aria-live=polite) mientras el servidor rota datos-calendario.json.bak-1. `npm test` 91/91, `tsc --noEmit` limpio, `vite build` OK. Los 15 S# cubiertos: S1–S15.

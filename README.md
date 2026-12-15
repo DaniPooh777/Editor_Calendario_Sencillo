@@ -27,18 +27,25 @@ Todo funciona **en tu ordenador**: no hay cuentas, no hay nube y nada viaja a un
 | **Cuadrícula mensual** | Un mes completo, de lunes a domingo, con casillas en las que puedes hacer clic |
 | **Eventos** | Título, hora opcional (con selector de horas y minutos) y color. Pueden pintar toda la casilla o quedar sin fondo, solo con el texto |
 | **Eventos de varios días** | Con **Hasta**, el evento se dibuja en todo el rango. Los rangos van en una franja propia, pegada arriba de la casilla |
-| **Eventos que se repiten** | Cada semana (eligiendo qué días de la semana y cada cuántas semanas) o cada mes (mismo día del mes) |
-| **Límite de repeticiones** | Campo **Repetir (veces)** para que una serie no siga para siempre. Vacío = sin límite |
-| **Borrar una repetición** | Si borras una ocurrencia, desaparecen esa y las siguientes; las anteriores se quedan como estaban |
+| **Eventos que se repiten** | Cada semana (eligiendo qué días de la semana y cada cuántas semanas), cada mes (mismo día del mes) o todos los años (por ejemplo, un cumpleaños) |
+| **Límite de repeticiones** | Campo **Repetir (veces)** para que una serie no siga para siempre y campo **Hasta (fecha)** para cortarla en un día concreto. Vacío = sin límite |
+| **Tocar una sola fecha** | Al editar o borrar una ocurrencia, el diálogo pregunta **«¿Solo esta fecha o todas las de la serie?»**: puedes cambiar o cancelar ese día sin tocar el resto |
+| **Borrar una repetición** | Con **Todas las de la serie**, desaparecen esa ocurrencia y las siguientes; las anteriores se quedan como estaban |
+| **Duplicar un evento** | Botón **Duplicar** o `Ctrl+D` en el diálogo: copia título, hora y color en el día que elijas |
+| **Teclado** | Flechas para recorrer las casillas, `Inicio`/`Fin` para los extremos de la semana, `Enter` para crear un evento en el día enfocado |
 | **Arrastrar y soltar** | Mueves un evento de una casilla a otra, y los rangos se desplazan enteros |
-| **Deshacer** | `Ctrl+Z` revierte el último cambio de eventos o de leyenda |
+| **Deshacer y rehacer** | `Ctrl+Z` revierte y `Ctrl+Shift+Z` / `Ctrl+Y` rehace, también en notas, estación y modo claro/oscuro |
 | **Leyenda fija** | Una sola lista de categorías compartida por todos los meses: crear, renombrar, recolorear y borrar |
 | **Pincel** | Pintas casillas con el color elegido; el `✕` significa "sin fondo" y limpia el color |
 | **Notas del mes** | Bloque de notas por mes con negrita, cursiva, subrayado, tres tamaños de letra y sublistas con `Tab`; cuando se llena, el texto sigue en una columna nueva a la derecha (siempre a la altura del calendario), la tarjeta se ensancha con ellas y el calendario no se encoge |
 | **Estaciones** | Cuatro ambientaciones que cambian el tono del fondo, las casillas y las notas, con decoraciones pastel |
 | **Modo oscuro** | Tema claro u oscuro, se guarda con el calendario |
 | **Copiar calendario** | Exporta el mes como PNG limpio, sin botones ni menús, directo al portapapeles |
-| **Guardado automático** | Todo se guarda solo; al volver a abrir está igual |
+| **Imprimir en A4** | `Ctrl+P` deja el mes listo en una hoja A4 horizontal, sin barra de herramientas ni decoraciones |
+| **Contraste legible** | El texto de casillas y eventos se aclara u oscurece solo según el color de fondo, también en modo oscuro |
+| **Guardado con aviso** | Todo se guarda solo; un cartelito dice «Guardando…», «Guardado» o «No se pudo guardar» (reintenta) |
+| **Copias automáticas** | El servidor guarda las últimas tres versiones en `datos-calendario.json.bak-1..3` |
+| **Arranca siempre** | Si el navegador bloquea el almacenamiento (ventana privada), la app abre igual |
 
 ---
 
