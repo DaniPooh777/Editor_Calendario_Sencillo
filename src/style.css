@@ -1190,16 +1190,18 @@ input:focus-visible,
 }
 
 /* -------------------------------------------------------------------------
-   Print (S15, S19): Ctrl+P gives a clean A4 landscape month — no toolbar,
-   buttons or season decorations — with painted cells and chips keeping their
-   colors, and the whole card (calendar + notes, laid out as on screen)
-   scaled onto that one sheet instead of flowing across pages.
+   Print (S15, S20): Ctrl+P gives a clean A4 landscape month in two well-used
+   pages — no toolbar, buttons or season decorations — with painted cells and
+   chips keeping their colors. The card is NOT scaled as a block (the T10 zoom
+   is gone): page 1 is the calendar alone, stretched to fill the sheet with the
+   legend at its foot; page 2 is the month notes across the full width in
+   readable columns, flowing onto more pages if they run long.
    ------------------------------------------------------------------------- */
 
 @media print {
   @page {
     size: A4 landscape;
-    margin: 12mm;
+    margin: 10mm;
   }
 
   /* Painted cells, chips, notes and season surfaces must reach the paper with
@@ -1225,7 +1227,8 @@ input:focus-visible,
   }
 
   /* Every remaining button is editor chrome too — except the ones that ARE
-     content: event chips and whole-cell fill labels are <button> elements. */
+     content: event chips and whole-cell fill labels are <button> elements.
+     (Legend items are plain divs, so only their × delete button hides.) */
   button {
     display: none !important;
   }
@@ -1235,27 +1238,163 @@ input:focus-visible,
     display: block !important;
   }
 
-  /* Nothing gets clipped and nothing reflows: the card prints whole, at the
-     exact width and layout it has on screen. */
+  /* The page spreads edge to edge: no screen gutter around the card. */
   .app {
     padding: 0;
   }
 
-  /* S19: the printed sheet is the card as the user sees it — calendar and
-     notes side by side, notes columns as fitted on screen — scaled onto one
-     A4 landscape sheet. The on-screen width is pinned (main.ts copies it into
-     --print-card-width before printing) so the narrower print viewport cannot
-     reflow the card, and `zoom` scales the layout box itself: a transform:
-     scale() would shrink the painting while the oversized layout box still
-     overflowed the sheet and forced a second page. The scale itself is also
-     computed in main.ts (--print-scale, rounded down so the scaled box never
-     gains a whole pixel over the printable area). */
+  /* The card spreads edge to edge: no screen padding, border, rounded corners,
+     shadow or background — and none of the widths src/notes-columns.ts pins
+     inline on it while fitting notes columns on screen. */
   .capture-area {
-    width: var(--print-card-width, auto) !important;
+    width: auto !important;
     max-width: none !important;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    border: none;
+    border-radius: 0;
     box-shadow: none;
-    zoom: var(--print-scale, 1);
-    /* The whole card is one page: it must never split across sheets. */
-    break-inside: avoid;
+    background: transparent;
+  }
+
+  /* Page structure: title, calendar, legend, then the notes on the next
+     sheet. The side-by-side .calendar-layout grid dissolves (its inline
+     --calendar-width floor stops mattering) so its children can be ordered
+     as single-column page content; `order` puts the notes panel after the
+     legend, and break-before: page starts them on sheet 2. */
+  .calendar-header {
+    order: 1;
+    margin-bottom: 6px;
+  }
+
+  .calendar-layout {
+    display: contents;
+  }
+
+  .grid-wrap {
+    order: 2;
+  }
+
+  .legend {
+    order: 3;
+  }
+
+  .notes-panel {
+    order: 4;
+    break-before: page;
+  }
+
+  /* Page 1 — the calendar alone fills the sheet: the weekdays row plus a grid
+     whose rows share the remaining height equally (a 5-week month gets taller
+     cells, a 6-week month shorter ones) so the grid always reaches the foot of
+     the page where the legend waits, with no huge empty band. A4 landscape
+     minus the 10 mm margins is 277 × 190 mm; the title (~14 mm) and the legend
+     (~14 mm) leave roughly this much for weekdays + grid. */
+  .grid-wrap {
+    display: flex;
+    flex-direction: column;
+    height: 152mm;
+  }
+
+  .weekdays {
+    flex: none;
+  }
+
+  .grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    /* Equal row heights; 1fr resolves against the definite height the flex
+       row above gives this grid. */
+    grid-auto-rows: 1fr;
+    overflow: hidden;
+  }
+
+  .cell {
+    min-height: 0;
+  }
+
+  /* Cells must not silently cut events off the page. */
+  .cell-events {
+    overflow: visible;
+  }
+
+  /* Readable print sizes (~12px day numbers, ~11px chips). */
+  .day-num {
+    font-size: 12px;
+  }
+
+  .event-chip {
+    font-size: 11px;
+  }
+
+  .event-chip small,
+  .fill-label small {
+    font-size: 10px;
+  }
+
+  .fill-label {
+    font-size: 12px;
+  }
+
+  .legend {
+    margin-top: 6px;
+    padding-top: 8px;
+  }
+
+  /* Page 2+ — the notes use the whole sheet width in two readable columns.
+     The panel's screen sizing (fixed width, height capped to the calendar,
+     columns added to the right) is set inline by src/notes-columns.ts, so
+     every override here needs !important. Long notes keep flowing naturally
+     onto pages 3+. The seasonal canvas stays behind the calendar on page 1
+     only: the paper itself is white, so a notes panel stretched to its own
+     continuation pages cannot flood them with tint bands. */
+  body {
+    background: #fff;
+  }
+
+  .notes-panel {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
+  .notes-title {
+    width: auto;
+    font-size: 13px;
+    /* The title never strands alone at the foot of the notes page. */
+    break-after: avoid-page;
+  }
+
+  .notes-area {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    flex: none;
+    column-count: 2 !important;
+    column-gap: 10mm !important;
+    column-fill: auto !important;
+    font-size: 12.5px !important;
+    line-height: 1.6 !important;
+  }
+
+  /* The typing hint is editor chrome, not content. */
+  .notes-area:empty::before {
+    content: none;
+  }
+
+  /* Definite height just under a sheet's capacity (190 mm minus the NOTAS
+     title above the area): with column-fill: auto an unconstrained multicol
+     keeps its full one-column content height as box height, which drifts past
+     the last painted fragment and emits an empty trailing sheet. The definite
+     height makes every fragment exactly one page tall; long notes keep
+     flowing onto pages 3+. */
+  .notes-area {
+    height: 172mm !important;
   }
 }
