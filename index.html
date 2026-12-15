@@ -97,6 +97,10 @@
           <input type="time" id="event-time" class="input" step="60" />
         </label>
         <label class="field">
+          Fecha de inicio
+          <input type="date" id="eventStart" class="input" />
+        </label>
+        <label class="field">
           Hasta (opcional)
           <input type="date" id="event-end" class="input" />
         </label>
@@ -106,6 +110,7 @@
             <option value="">No se repite</option>
             <option value="semanal">Cada semana</option>
             <option value="mensual">Cada mes</option>
+            <option value="anual">Todos los años</option>
           </select>
         </label>
         <div class="field field-count" id="event-count-field" hidden>
@@ -120,6 +125,10 @@
             inputmode="numeric"
             placeholder="Sin límite"
           />
+        </div>
+        <div class="field field-count" id="event-until-field" hidden>
+          <span class="field-label">Hasta (fecha)</span>
+          <input type="date" id="eventUntil" class="input" />
         </div>
         <div class="field field-days" id="event-weekly" hidden>
           <span class="field-label">Cada (semanas)</span>
@@ -156,8 +165,10 @@
           <input type="checkbox" id="event-nobg" />
           Sin fondo (solo el texto)
         </label>
+        <div id="event-error" class="dialog-error" role="alert" hidden></div>
         <div class="dialog-actions">
           <button type="button" id="event-delete" class="btn btn-danger">Eliminar</button>
+          <button type="button" id="event-duplicate" class="btn" hidden>Duplicar</button>
           <span class="dialog-spacer"></span>
           <button type="button" id="event-cancel" class="btn">Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar</button>

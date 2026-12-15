@@ -226,6 +226,7 @@ const eventDialog = el<HTMLDialogElement>('event-dialog');
 const eventForm = el<HTMLFormElement>('event-form');
 const eventIso = el<HTMLInputElement>('event-iso');
 const eventId = el<HTMLInputElement>('event-id');
+const eventStart = el<HTMLInputElement>('eventStart');
 const eventTime = el<HTMLInputElement>('event-time');
 const eventEnd = el<HTMLInputElement>('event-end');
 const eventRecurrence = el<HTMLSelectElement>('event-recurrence');
@@ -233,6 +234,8 @@ const eventDaysField = el<HTMLDivElement>('event-weekly');
 const eventInterval = el<HTMLInputElement>('event-interval');
 const eventCountField = el<HTMLDivElement>('event-count-field');
 const eventCount = el<HTMLInputElement>('event-count');
+const eventUntilField = el<HTMLDivElement>('event-until-field');
+const eventUntil = el<HTMLInputElement>('eventUntil');
 const eventDayInputs = Array.from(
   document.querySelectorAll<HTMLInputElement>('#event-days input[type="checkbox"]'),
 );
@@ -241,7 +244,23 @@ const eventFill = el<HTMLInputElement>('event-fill');
 const eventNoBg = el<HTMLInputElement>('event-nobg');
 const eventTitle = el<HTMLInputElement>('event-title');
 const eventDelete = el<HTMLButtonElement>('event-delete');
+const eventDuplicate = el<HTMLButtonElement>('event-duplicate');
+const eventError = el<HTMLDivElement>('event-error');
 const eventHeading = el('event-dialog-heading');
+
+/** S1: show an inline validation error and keep the dialog open. */
+function showEventError(message: string): void {
+  eventError.textContent = message;
+  eventError.hidden = false;
+}
+
+function clearEventError(): void {
+  eventError.hidden = true;
+}
+
+// Fixing either date hides the stale error right away.
+eventStart.addEventListener('change', clearEventError);
+eventEnd.addEventListener('change', clearEventError);
 
 /** Weekday of the dialog's start day (0 = Monday … 6 = Sunday). */
 function dialogStartWeekday(): number {
@@ -269,6 +288,9 @@ function syncRecurrenceFields(prefillWhenEmpty: boolean): void {
   const weekly = eventRecurrence.value === 'semanal';
   eventDaysField.hidden = !weekly;
   eventCountField.hidden = eventRecurrence.value === '';
+  // "Hasta (fecha)" only makes sense for a series; without repetition there is
+  // nothing to cut off.
+  eventUntilField.hidden = eventRecurrence.value === '';
   if (weekly && prefillWhenEmpty && checkedRecurrenceDays().length === 0) {
     setRecurrenceDays([dialogStartWeekday()]);
   }
@@ -276,25 +298,41 @@ function syncRecurrenceFields(prefillWhenEmpty: boolean): void {
 
 eventRecurrence.addEventListener('change', () => syncRecurrenceFields(true));
 
-function openCreateDialog(iso: string): void {
+/** Extra fields copied by the Duplicar action; the day stays the clicked one. */
+interface EventPrefill {
+  title: string;
+  time?: string;
+  color: string;
+  fill?: boolean;
+  noBg?: boolean;
+}
+
+function openCreateDialog(iso: string, prefill?: EventPrefill): void {
   editingEventId = '';
   editingOccurrenceIso = '';
   eventForm.reset();
-  eventTitle.value = '';
+  clearEventError();
+  eventTitle.value = prefill ? stripTags(prefill.title) : '';
+  eventTime.value = prefill ? toTimeInputValue(prefill.time) : '';
   eventIso.value = iso;
+  // The start field is editable even when creating: it pre-fills with the
+  // clicked day, and changing it moves the new event there.
+  eventStart.value = iso;
   eventId.value = '';
   eventHeading.textContent = 'Nuevo evento';
-  eventColor.value = state.brushColor || BRUSH_COLORS[0];
-  eventFill.checked = false;
+  eventColor.value = prefill ? prefill.color : (state.brushColor || BRUSH_COLORS[0]);
+  eventFill.checked = prefill ? prefill.fill === true : false;
   // Brush ✕ (no colour) means "no background": pre-check the noBg box.
-  eventNoBg.checked = state.brushColor === '';
+  eventNoBg.checked = prefill ? prefill.noBg === true : state.brushColor === '';
   eventEnd.value = '';
   eventRecurrence.value = '';
   eventInterval.value = '1';
   eventCount.value = '';
+  eventUntil.value = '';
   setRecurrenceDays([]);
   syncRecurrenceFields(false);
   eventDelete.hidden = true;
+  eventDuplicate.hidden = true;
   eventDialog.showModal();
   eventTitle.focus();
 }
@@ -302,7 +340,9 @@ function openCreateDialog(iso: string): void {
 function openEditDialog(ev: CalendarEvent, occurrenceIso: string): void {
   editingEventId = ev.id;
   editingOccurrenceIso = occurrenceIso;
+  clearEventError();
   eventIso.value = ev.date;
+  eventStart.value = ev.date;
   eventId.value = ev.id;
   // Titles are plain text now; strip tags left over from rich-title data.
   eventTitle.value = stripTags(ev.title);
@@ -318,9 +358,11 @@ function openEditDialog(ev: CalendarEvent, occurrenceIso: string): void {
   setRecurrenceDays(ev.recurrenceDays ?? []);
   eventInterval.value = String(ev.recurrenceInterval ?? 1);
   eventCount.value = ev.recurrenceCount ? String(ev.recurrenceCount) : '';
+  eventUntil.value = ev.recurrenceUntil ?? '';
   syncRecurrenceFields(true);
   eventHeading.textContent = 'Editar evento';
   eventDelete.hidden = false;
+  eventDuplicate.hidden = false;
   eventDialog.showModal();
   eventTitle.focus();
 }
@@ -332,10 +374,22 @@ eventForm.addEventListener('submit', (e) => {
     eventTitle.focus();
     return;
   }
+  // The start can be moved right here (the field pre-fills with the clicked
+  // day); everything downstream anchors to it.
+  const startIso = eventStart.value || eventIso.value;
+  eventIso.value = startIso;
+  // "Hasta" earlier than the start is an input mistake: report it instead of
+  // silently dropping the range, and keep the dialog open for correction
+  // (nothing is saved and no undo entry is pushed).
+  if (eventEnd.value && eventEnd.value < startIso) {
+    showEventError('La fecha final no puede ser anterior a la fecha de inicio.');
+    return;
+  }
+  clearEventError();
   const time = eventTime.value.trim();
-  // "Hasta" only counts when it is after the start day (YYYY-MM-DD compares
+  // A valid "Hasta" is strictly after the start (YYYY-MM-DD compares
   // lexicographically). A single-day event leaves endDate undefined.
-  const endDate = eventEnd.value && eventEnd.value > eventIso.value ? eventEnd.value : undefined;
+  const endDate = eventEnd.value && eventEnd.value > startIso ? eventEnd.value : undefined;
   const recurrence = (eventRecurrence.value || undefined) as CalendarEvent['recurrence'];
   // Picked weekdays only apply to a weekly series; an empty pick keeps the
   // start weekday, which is what "Cada semana" always meant.
@@ -349,6 +403,9 @@ eventForm.addEventListener('submit', (e) => {
   const rawCount = Math.floor(Number(eventCount.value));
   const total = Number.isFinite(rawCount) && rawCount >= 1 ? Math.min(999, rawCount) : 0;
   const recurrenceCount = recurrence && total ? total : undefined;
+  // "Hasta (fecha)": an optional end date for the series. Empty, or set on an
+  // event without repetition, clears it.
+  const recurrenceUntil = recurrence && eventUntil.value ? eventUntil.value : undefined;
 
   pushUndo();
   if (editingEventId) {
@@ -359,16 +416,18 @@ eventForm.addEventListener('submit', (e) => {
       ev.color = eventColor.value;
       ev.fill = eventFill.checked ? true : undefined;
       ev.noBg = eventNoBg.checked ? true : undefined;
+      ev.date = startIso;
       ev.endDate = endDate;
       ev.recurrence = recurrence;
       ev.recurrenceDays = recurrenceDays;
       ev.recurrenceInterval = recurrenceInterval;
       ev.recurrenceCount = recurrenceCount;
+      ev.recurrenceUntil = recurrenceUntil;
     }
   } else {
     state.events.push({
       id: uid(),
-      date: eventIso.value,
+      date: startIso,
       title,
       time: time || undefined,
       color: eventColor.value,
@@ -379,6 +438,7 @@ eventForm.addEventListener('submit', (e) => {
       recurrenceDays,
       recurrenceInterval,
       recurrenceCount,
+      recurrenceUntil,
     });
   }
 
@@ -406,6 +466,38 @@ eventDelete.addEventListener('click', () => {
 });
 
 el('event-cancel').addEventListener('click', () => eventDialog.close());
+
+/**
+ * S13: close edit mode and reopen the create dialog pre-filled with title,
+ * time, colour and flags, anchored to the same day so the user picks another
+ * one. The duplicate only becomes a real event (with a fresh id) when that
+ * create form is submitted; the original is never touched.
+ */
+function duplicateEditingEvent(): void {
+  const ev = state.events.find((x) => x.id === editingEventId);
+  if (!ev) return;
+  // For a series, duplicate from the occurrence that was clicked.
+  const dayIso = editingOccurrenceIso || ev.date;
+  eventDialog.close();
+  openCreateDialog(dayIso, {
+    title: ev.title,
+    time: ev.time,
+    color: ev.color,
+    fill: ev.fill,
+    noBg: ev.noBg,
+  });
+}
+
+eventDuplicate.addEventListener('click', duplicateEditingEvent);
+
+// Ctrl+D inside the edit dialog duplicates like the button (the browser's
+// bookmark shortcut is suppressed while the dialog is open).
+document.addEventListener('keydown', (e) => {
+  if (!eventDialog.open || !editingEventId) return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'd') return;
+  e.preventDefault();
+  duplicateEditingEvent();
+});
 
 // Cell and chip clicks (delegated on the grid).
 const gridEl = el('grid');

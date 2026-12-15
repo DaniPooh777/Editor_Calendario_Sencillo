@@ -920,6 +920,23 @@ select.input {
   cursor: pointer;
 }
 
+/* Inline error message (S1): readable on the panel surface in both themes. */
+.dialog-error {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid #dcb8ae;
+  border-radius: 8px;
+  background: #fbeeeb;
+  color: #8f3527;
+  font-size: 13.5px;
+}
+
+body[data-theme='oscuro'] .dialog-error {
+  border-color: rgba(255, 143, 128, 0.45);
+  background: rgba(176, 74, 58, 0.24);
+  color: #ffa89b;
+}
+
 .dialog-actions {
   display: flex;
   align-items: center;

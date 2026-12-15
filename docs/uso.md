@@ -21,13 +21,17 @@ Esta página explica cómo moverte por el calendario, cómo se crean los eventos
 En el diálogo rellenas:
 
 - **Título** (obligatorio) y **Hora** opcional.
-- **Hasta**: si el evento dura varios días, se pinta en todo el rango.
-- **Repetir**: sin repetición, **cada semana** o **cada mes**.
+- **Fecha de inicio**: al crear viene rellena con el día que clickeaste y puedes cambiarla; al editar, mueve el evento a otro día sin arrastrarlo.
+- **Hasta**: si el evento dura varios días, se pinta en todo el rango. Si pones una fecha anterior a la de inicio, el diálogo avisa con el mensaje **«La fecha final no puede ser anterior a la fecha de inicio.»** y no guarda nada hasta que lo corrijas.
+- **Repetir**: sin repetición, **cada semana**, **cada mes** o **todos los años** (por ejemplo, un cumpleaños).
   - En modo semanal aparece **Cada (semanas)** —por ejemplo 2, para que caiga una semana sí y otra no— y los días **L M X J V S D** donde quieres que caiga.
   - **Repetir (veces)** limita la serie: 5 significa cinco ocurrencias y nada más. Vacío = para siempre.
+  - **Hasta (fecha)** corta la serie el día que elijas (último día que se repite). Se puede combinar con **Repetir (veces)**; si la dejas vacía o quitas la repetición, no se guarda.
 - **Color**, **Colorear toda la casilla** o **Sin fondo**.
 
 > Cuando editas una ocurrencia se edita **toda la serie**. Cuando **borras** una ocurrencia, se borran esa y las siguientes: las anteriores quedan intactas. Si borras la primera, desaparece el evento entero.
+
+> Al editar un evento, **Duplicar** (o `Ctrl+D` con el diálogo abierto) cierra la edición y abre el diálogo de creación ya relleno con título, hora, color y opciones, sobre el mismo día: elige otro día y guarda para crear la copia. El evento original no se toca.
 
 ### Herramientas de la barra superior
 
