@@ -448,7 +448,9 @@ body[data-theme='oscuro'] .save-status-error {
   cursor: grab;
 }
 
-/* Whole-cell (all-day) events: inline background wins over season vars. */
+/* Whole-cell (all-day) events: inline background wins over season vars. The
+   painted cell also sets a readable ink inline (S3, readableInk), which both
+   the label and the day number inherit. */
 
 .fill-label {
   display: block;
@@ -459,7 +461,7 @@ body[data-theme='oscuro'] .save-status-error {
   font-size: 13px;
   font-weight: 650;
   line-height: 1.3;
-  color: var(--ink);
+  color: inherit;
   text-align: center;
   padding: 6px 4px;
   border-radius: 8px;
@@ -480,7 +482,9 @@ body[data-theme='oscuro'] .save-status-error {
   left: 8px;
   z-index: 1;
   font-size: 14px;
-  color: var(--ink);
+  /* Inherits the cell's ink: on painted cells that is the readable ink chosen
+     from the paint (S3); elsewhere it is the theme ink from body. */
+  color: inherit;
 }
 
 .cell-events {
@@ -511,7 +515,9 @@ body[data-theme='oscuro'] .save-status-error {
   font: inherit;
   font-size: 12px;
   line-height: 1.3;
-  color: #3b382f;
+  /* Colored chips carry a readable ink inline (S3, readableInk); no-bg chips
+     stay transparent and inherit the ink of the cell they sit on. */
+  color: inherit;
   text-align: center;
   cursor: pointer;
   filter: saturate(0.92);
@@ -552,14 +558,14 @@ body[data-theme='oscuro'] .save-status-error {
 }
 
 .event-no-bg:hover {
-  background: rgba(255, 255, 255, 0.35);
+  /* S3: a tint of the chip's own ink (currentColor) instead of a white wash,
+     which was invisible —or worse, glaring— depending on the theme. */
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
-/* noBg chips sit on the cell surface: in dark mode that surface is dark, so
-   flip the text — except on painted (fill) cells, which keep pastel colors. */
-body[data-theme='oscuro'] .cell:not(.cell-filled) .event-no-bg {
-  color: var(--ink);
-}
+/* No extra dark-mode ink rule: no-bg chips now inherit the ink of the surface
+   under them —theme ink on plain cells, readable ink on painted ones— in both
+   themes (see .event-chip / .day-num above). */
 
 /* -------------------------------------------------------------------------
    Notes panel
@@ -1122,5 +1128,115 @@ input:focus-visible,
     transition: none !important;
     animation: none !important;
     transform: none !important;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   Print (S15): Ctrl+P gives a clean A4 landscape month — no toolbar, buttons
+   or season decorations — with painted cells and chips keeping their colors,
+   nothing clipped or scrolled away, and each week row kept on one sheet.
+   ------------------------------------------------------------------------- */
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  /* Painted cells, chips, notes and season surfaces must reach the paper with
+     their real colors instead of the browser's "save ink" defaults. */
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Editor-only chrome that never belongs on paper: toolbar (brush, copy),
+     save/copy status messages, month navigation, the notes format row, the
+     dialog and the seasonal decorations behind the calendar. */
+  .toolbar,
+  #save-status,
+  #copy-status,
+  .month-nav,
+  #notes-toolbar,
+  .dialog,
+  .season-decor {
+    display: none !important;
+  }
+
+  /* Every remaining button is editor chrome too — except the ones that ARE
+     content: event chips and whole-cell fill labels are <button> elements. */
+  button {
+    display: none !important;
+  }
+
+  .event-chip,
+  .fill-label {
+    display: block !important;
+  }
+
+  /* Nothing gets clipped: the page grows instead of scrolling inside a box.
+     Cells expand with their content and the calendar's own column cap (set
+     inline by src/notes-columns.ts) is overridden so the card prints whole. */
+  .app {
+    padding: 0;
+  }
+
+  .capture-area {
+    max-width: none !important;
+    width: auto !important;
+    box-shadow: none;
+  }
+
+  .cell {
+    height: auto !important;
+  }
+
+  .cell-events {
+    overflow: visible !important;
+  }
+
+  /* The notes stack under the calendar in one unclipped column: the panel is
+     freed from its calendar-height cap and column fitting (inline styles from
+     notes-columns.ts), so long notes flow down the page instead of spilling
+     into columns the paper would cut off. */
+  .calendar-layout {
+    display: block !important;
+  }
+
+  .notes-panel {
+    width: auto !important;
+    height: auto !important;
+    flex: none !important;
+    max-height: none !important;
+    margin-top: 22px;
+    overflow: visible !important;
+  }
+
+  .notes-area {
+    height: auto !important;
+    block-size: auto !important;
+    column-count: 1 !important;
+    column-fill: auto !important;
+  }
+
+  /* One week stays on one sheet: the generated week wrappers only carry a
+     role here (display:contents), so on paper each becomes a real 7-column
+     row box that cannot split across pages. The grid container itself must
+     not stay a 7-column grid or each row would land in a single cell. */
+  .grid {
+    display: block !important;
+  }
+
+  .grid-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    break-inside: avoid;
+  }
+
+  .calendar-header,
+  .legend {
+    break-inside: avoid;
   }
 }

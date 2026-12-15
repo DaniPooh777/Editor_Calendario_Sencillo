@@ -23,6 +23,43 @@ export function stripTags(html: string): string {
   return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Ink tokens matching --ink in each theme (see :root / body[data-theme='oscuro']). */
+const INK_DARK = '#3b382f';
+const INK_LIGHT = '#ede4d3';
+
+/**
+ * S3: readable text color for a painted background, chosen by the background's
+ * relative luminance (WCAG): dark text on light colors, light text on dark
+ * colors. A pastel paint keeps dark ink even in dark mode, where --ink alone
+ * would flip to near-white over the same pastel. The ink with the higher WCAG
+ * contrast wins, so mid-tone colors get whichever ink reads better. Returns ''
+ * for anything that is not a #rgb/#rrggbb hex color, leaving the text inherited.
+ */
+export function readableInk(hex: string): string {
+  const match = /^#(?:([0-9a-f]{3})|([0-9a-f]{6}))$/i.exec(hex.trim());
+  if (!match) return '';
+  const expanded = match[1] ? [...match[1]].map((c) => c + c).join('') : match[2];
+  const background = relativeLuminance(expanded);
+  const dark = relativeLuminance(INK_DARK.slice(1));
+  const light = relativeLuminance(INK_LIGHT.slice(1));
+  return (background + 0.05) / (dark + 0.05) >= (light + 0.05) / (background + 0.05)
+    ? INK_DARK
+    : INK_LIGHT;
+}
+
+/** WCAG relative luminance of a #rrggbb body (no '#'). */
+function relativeLuminance(hexBody: string): number {
+  const linear = (pair: string) => {
+    const value = Number.parseInt(pair, 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return (
+    0.2126 * linear(hexBody.slice(0, 2)) +
+    0.7152 * linear(hexBody.slice(2, 4)) +
+    0.0722 * linear(hexBody.slice(4, 6))
+  );
+}
+
 function el<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id);
   if (!node) throw new Error(`Missing element #${id}`);
@@ -68,8 +105,15 @@ export function renderBrush(state: AppState): void {
 
 function eventChip(entry: DayEntry): string {
   const time = entry.ev.time ? `<small>${esc(entry.ev.time)}</small>` : '';
-  const style = entry.ev.noBg ? 'style="background:transparent"' : `style="background:${esc(entry.ev.color ?? '')}"`;
-  return `<button type="button" class="event-chip${entry.ev.noBg ? ' event-no-bg' : ''}" data-event-id="${esc(entry.id)}" data-occurrence-start="${esc(entry.start)}" draggable="true" ${style} title="Editar: ${esc(stripTags(entry.ev.title ?? ''))}">${entry.ev.title}${time}</button>`;
+  const color = entry.ev.color ?? '';
+  // S3: a colored chip picks its own text ink from its own background; a no-bg
+  // chip stays transparent and inherits the ink of whatever sits under it.
+  const ink = entry.ev.noBg || !color ? '' : `color:${readableInk(color)}`;
+  const style = [entry.ev.noBg ? 'background:transparent' : `background:${esc(color)}`, ink]
+    .filter(Boolean)
+    .join(';');
+  const styleAttr = style ? ` style="${style}"` : '';
+  return `<button type="button" class="event-chip${entry.ev.noBg ? ' event-no-bg' : ''}" data-event-id="${esc(entry.id)}" data-occurrence-start="${esc(entry.start)}" draggable="true"${styleAttr} title="Editar: ${esc(stripTags(entry.ev.title ?? ''))}">${entry.ev.title}${time}</button>`;
 }
 
 /** Whole-cell (all-day) event: transparent label over the painted cell. */
@@ -189,8 +233,12 @@ export function renderGrid(state: AppState): void {
           const classes = ['cell'];
           if (!cell.inMonth) classes.push('other-month');
           if (fillEvent) classes.push('cell-filled');
+          // S3: the painted cell carries the readable ink inline, so its day
+          // number and fill label inherit it; a noBg fill stays transparent
+          // and inherits the theme ink.
+          const fillInk = fillEvent && !fillEvent.ev.noBg ? readableInk(fillEvent.ev.color ?? '') : '';
           const fillStyle = fillEvent
-            ? ` style="background:${fillEvent.ev.noBg ? 'transparent' : esc(fillEvent.ev.color ?? '')}"`
+            ? ` style="background:${fillEvent.ev.noBg ? 'transparent' : esc(fillEvent.ev.color ?? '')}${fillInk ? `;color:${fillInk}` : ''}"`
             : '';
           const multiDayStrip = multiDayHtml ? `<div class="cell-allday">${multiDayHtml}</div>` : '';
           // S10: readable name for screen readers — full date + event count.
