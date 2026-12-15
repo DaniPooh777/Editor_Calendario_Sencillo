@@ -54,37 +54,82 @@ onSaveStatus((status) => {
 });
 
 // ---------------------------------------------------------------------------
-// Undo for events and legend (Ctrl+Z). Notes keep their native text undo.
+// Undo/redo for events, legend, notes, season and theme
+// (Ctrl+Z undo; Ctrl+Shift+Z and Ctrl+Y redo). Notes keep their native text
+// undo while they are being edited; one history step reverts a whole editing
+// session (see the notes section below).
 // ---------------------------------------------------------------------------
 
 interface UndoSnapshot {
   events: CalendarEvent[];
   categories: Category[];
+  notesByMonth: Record<string, string>;
+  season: AppState['season'];
+  theme: AppState['theme'];
 }
 
 const UNDO_LIMIT = 50;
 const undoStack: UndoSnapshot[] = [];
+const redoStack: UndoSnapshot[] = [];
 
-/** Snapshot events + categories before a mutation so Ctrl+Z can revert it. */
+/** Deep clone of everything Ctrl+Z can revert. */
+function snapshotState(): UndoSnapshot {
+  return JSON.parse(
+    JSON.stringify({
+      events: state.events,
+      categories: state.categories,
+      notesByMonth: state.notesByMonth,
+      season: state.season,
+      theme: state.theme,
+    }),
+  ) as UndoSnapshot;
+}
+
+/** Snapshot the reversible state before a mutation so Ctrl+Z can revert it. */
 function pushUndo(): void {
-  undoStack.push({
-    events: JSON.parse(JSON.stringify(state.events)) as CalendarEvent[],
-    categories: JSON.parse(JSON.stringify(state.categories)) as Category[],
-  });
+  undoStack.push(snapshotState());
   if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  // A new action invalidates every redo.
+  redoStack.length = 0;
+}
+
+/** Put a snapshot back into the live state and re-render + re-persist. */
+function applySnapshot(snapshot: UndoSnapshot): void {
+  state.events = JSON.parse(JSON.stringify(snapshot.events)) as CalendarEvent[];
+  state.categories = JSON.parse(JSON.stringify(snapshot.categories)) as Category[];
+  state.notesByMonth = JSON.parse(JSON.stringify(snapshot.notesByMonth)) as Record<string, string>;
+  state.season = snapshot.season;
+  state.theme = snapshot.theme;
+  commit();
+}
+
+function undo(): void {
+  const snapshot = undoStack.pop();
+  if (!snapshot) return;
+  // What undo leaves behind is exactly what redo brings back.
+  redoStack.push(snapshotState());
+  applySnapshot(snapshot);
+}
+
+function redo(): void {
+  const snapshot = redoStack.pop();
+  if (!snapshot) return;
+  undoStack.push(snapshotState());
+  applySnapshot(snapshot);
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const key = e.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
   const target = e.target as HTMLElement | null;
-  // Inputs, selects and the notes area keep their own native undo.
+  // Inputs, selects and the notes area keep their own native undo: while the
+  // caret is inside them (including any open dialog's fields) the history
+  // shortcuts are never intercepted.
   if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
-  const snapshot = undoStack.pop();
-  if (!snapshot) return;
   e.preventDefault();
-  state.events = snapshot.events;
-  state.categories = snapshot.categories;
-  commit();
+  if (key === 'y' || e.shiftKey) redo();
+  else undo();
 });
 
 function el<T extends HTMLElement>(id: string): T {
@@ -179,11 +224,13 @@ function wireFormatToolbar(toolbar: HTMLElement, editable: HTMLElement, onPersis
 // ---------------------------------------------------------------------------
 
 el<HTMLSelectElement>('season-select').addEventListener('change', (e) => {
+  pushUndo();
   state.season = (e.target as HTMLSelectElement).value as AppState['season'];
   commit();
 });
 
 el<HTMLButtonElement>('theme-toggle').addEventListener('click', () => {
+  pushUndo();
   state.theme = state.theme === 'oscuro' ? 'claro' : 'oscuro';
   commit();
 });
@@ -840,6 +887,35 @@ function persistNotes(): void {
 }
 
 notesEl.addEventListener('input', persistNotes);
+
+// S11: one history entry per notes editing session, not per keystroke. The
+// value is captured when the notes area gains focus; on blur the whole
+// session becomes a single undo step (with the pre-session notes) if the
+// text actually changed. While the caret stays inside, Ctrl+Z keeps the
+// contenteditable's native undo.
+let notesSessionActive = false;
+let notesValueAtFocus = '';
+
+notesEl.addEventListener('focus', () => {
+  notesSessionActive = true;
+  notesValueAtFocus = notesEl.innerHTML;
+});
+
+notesEl.addEventListener('blur', () => {
+  if (!notesSessionActive) return;
+  notesSessionActive = false;
+  if (notesEl.innerHTML === notesValueAtFocus) return;
+  // Everything else is snapshotted as it is now; only this month's notes go
+  // back to what they were when the session started.
+  const snapshot = snapshotState();
+  snapshot.notesByMonth = {
+    ...snapshot.notesByMonth,
+    [monthKey(state.year, state.monthIndex)]: notesValueAtFocus,
+  };
+  undoStack.push(snapshot);
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack.length = 0;
+});
 
 // Top-level line div inside #notes that contains the caret (or null).
 function currentNoteLine(): HTMLElement | null {
