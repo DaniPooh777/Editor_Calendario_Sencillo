@@ -99,6 +99,17 @@ Cita usuario: "No me gusta la disposición en la que sale guardado haciendo más
 Cita usuario: "La sección de notas está cortada entre páginas cuando debería comenzar en la misma página, otra cosa que destro de notas se desborde (eso no cuenta ahora). Además, si el mes es muy largo se desborda en vez de quedarse en la misma página."
 - Al imprimir, el calendario y las notas quedan juntos en una sola página A4 horizontal: el contenido se escala para entrar en el área imprimible (un mes de 6 semanas y las columnas de notas incluidas) en vez de cortarse entre páginas. El desborde interno de las notas queda fuera de alcance.
 
+
+### S20 — Impresión: una página para el calendario y otra para las notas, bien aprovechadas
+Cita usuario: "El concepto de separarlo por páginas está bien. Mi problema es con la disposición, los tamaños y la estructura de ambas imágenes."
+- Página 1: solo el calendario del mes (título, fila de días y la grilla) ocupando la hoja A4 horizontal completa, sin franjas vacías enormes y con tamaños legibles. La leyenda va al pie de esta página.
+- Página 2: las notas del mes (título NOTAS y texto) aprovechando el ancho de la hoja en columnas legibles; si siguen, continúan en páginas siguientes.
+- Se descarta el escalado global del cartel (zoom de T10): ya no se imprime el cartel entero encogido.
+
+### S21 — Al arrastrar un evento que se repite, preguntar si se mueve ese o todos
+Cita usuario: "Quiero que si arrastro un evento que se repite a otra casila me pregunte si quiero mover ese o todos"
+- Al soltar un evento con repetición en otra casilla, aparece la pregunta «¿Mover solo esta fecha o todas las de la serie?» con las dos opciones y Cancelar. «Solo esta fecha» mueve únicamente esa ocurrencia (el resto de la serie se queda donde está); «Todas las de la serie» mueve la serie entera, incluidas sus excepciones. Un evento sin repetición se sigue moviendo directo como antes.
+
 ## Tasks
 
 - T1 · S2, S14 · `src/calendar.ts` + `tests/calendar.test.ts` (lógica pura: lookback sin tope, repetición anual, `recurrenceUntil`) · worker · commit: 409d128
@@ -116,6 +127,8 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - T8 · S3, S15 · `src/style.css`, `src/render.ts` (contraste por luminancia y `@media print`) · worker · commit: b1242fe
 - T9 · S16, S17, S18 · `index.html`, `src/main.ts`, `src/style.css` (diálogo adaptable, línea suave de días, cartel de guardado fuera del flujo) · worker · commit: 9f30c01
 - T10 · S19 · `src/style.css`, `src/main.ts` (impresión a una sola página A4 con escala calculada) · worker · commit: a41e605
+- T11 · S20 · `src/style.css`, `src/main.ts` (impresión en dos páginas: calendario con leyenda / notas) · worker · commit: ba1209b
+- T12 · S21 · `src/main.ts`, `index.html`, `src/style.css`, `docs/uso.md` (pregunta al arrastrar un evento repetido) · worker · commit: 136c8bb
 
 ## Log
 
@@ -126,3 +139,5 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - L5 (cierre, 2026-12-15): las 15 filas seleccionadas quedaron implementadas y verificadas. Evidencia del padre sobre copia aislada (dist + server.mjs + copia de los datos reales en /tmp, puerto 5193, borrada al terminar): días de la semana visibles («Lunes … Domingo», 754px = ancho de la grilla, 33px de alto, sin desbordes), diálogo con «Fecha de inicio», repetición con «Todos los años» y campo «Hasta (fecha)» que aparece al elegir repetición, teclado 2027-01-12 → ArrowRight 2027-01-13 → ArrowDown 2027-01-20 y Enter abre «Nuevo evento» con 2027-01-20, y tras cambiar el tema el cartel muestra «Guardado» (aria-live=polite) mientras el servidor rota datos-calendario.json.bak-1. `npm test` 91/91, `tsc --noEmit` limpio, `vite build` OK. Los 15 S# cubiertos: S1–S15.
 - L6 (usuario, revisión 2026-12-15): "Hay un momento que hay tantas cosas que hay que hacer scroll. El vertical no pasa nada, el problema es el horizontal. La idea es que el rectángulo pueda variar el tamaño dependiendo de los elementos." / "En modo claro hay una línea negra entre los recuadros del calendario y los días de la semana. En modo oscuro lo mismo pero línea clara." / "No me gusta la disposición en la que sale guardado haciendo más grande la barra superior a lo ancho." / "La sección de notas está cortada entre páginas cuando debería comenzar en la misma página, otra cosa que destro de notas se desborde (eso no cuenta ahora). Además, si el mes es muy largo se desborda en vez de quedarse en la misma página." → S16–S19, T9–T10.
 - L7 (cierre de la revisión): T9 (9f30c01) y T10 (a41e605) verificados con smoke en Chromium headless. T9: diálogo 720px con pares en dos columnas y pie completo (también a 480px), borde de días 1px suave (rgb(216,205,184) claro / rgb(75,68,58) oscuro), barra superior idéntica 1192×62 antes/durante/después del cartel flotante. T10: zoom de impresión 0.865 (mes normal, 1192×714) y 0.217 (mes de 6 semanas + notas de 160 líneas, 4744×824), ambos con Page.printToPDF en 1 sola página A4 horizontal; zoom vuelve a 1 en pantalla. `npm test` 91/91 y `tsc` limpio tras cada commit.
+- L8 (usuario, segunda revisión): "El concepto de separarlo por páginas está bien. Mi problema es con la disposición, los tamaños y la estructura de ambas imágenes." / "Quiero que si arrastro un evento que se repite a otra casila me pregunte si quiero mover ese o todos" → S20–S21, T11–T12.
+- L9 (cierre de L8): T11 (ba1209b) revisado por el padre en capturas de las páginas impresas: página 1 = mes completo con leyenda al pie (grilla estirada, sin franja vacía), página 2 = NOTAS en dos columnas anchas legibles; PDF de 2 páginas con mes normal y con mes de 6 semanas + 40 líneas de notas. T12 (136c8bb) verificado por smoke 25/25 (simulando arrastres reales): diálogo con la pregunta exacta y tres botones, «Solo esta fecha» cancela la ocurrencia y crea una copia no repetida en el día destino, «Todas las de la serie» mueve ancla, endDate, días y claves de override por el mismo delta, Cancelar/Escape/fondo no cambian nada, evento sin repetición se mueve directo y Ctrl+Z revierte. `npm test` 91/91 y `tsc` limpio.
