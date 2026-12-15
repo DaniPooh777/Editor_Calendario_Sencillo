@@ -80,6 +80,12 @@ export function toTimeInputValue(raw: string | undefined): string {
 /** Minimal event shape needed to expand multi-day and recurring events. */
 export interface EventSpan {
   date: string;
+  /** Display fields, kept optional so a per-occurrence override can replace them. */
+  title?: string;
+  time?: string;
+  color?: string;
+  fill?: boolean;
+  noBg?: boolean;
   endDate?: string;
   recurrence?: 'semanal' | 'mensual' | 'anual';
   /** Weekdays a weekly series lands on, 0 = Monday … 6 = Sunday. */
@@ -96,6 +102,24 @@ export interface EventSpan {
    * day does not exist. A run that starts on or before it plays out whole.
    */
   recurrenceUntil?: string;
+  /**
+   * Per-occurrence exceptions, keyed by the occurrence's own start day
+   * (YYYY-MM-DD, the day occurrenceStartFor returns for it).
+   */
+  overrides?: Record<string, EventOverride>;
+}
+
+/** One occurrence's exception: fields that replace the series' own on that day. */
+export interface EventOverride {
+  /** The occurrence does not exist at all. */
+  cancelled?: boolean;
+  title?: string;
+  time?: string;
+  color?: string;
+  fill?: boolean;
+  noBg?: boolean;
+  /** Replacement last day (YYYY-MM-DD) for this occurrence only. */
+  endDate?: string;
 }
 
 /** Monday of the week that contains `iso` (0 = Monday weeks). */
@@ -216,6 +240,65 @@ export function occurrenceStartFor(span: EventSpan, iso: string): string | null 
   const limit = recurrenceLimit(span);
   if (limit && occurrenceIndex(span, start) > limit) return null;
   return start;
+}
+
+/**
+ * Copy of `span` for one occurrence, with the override's fields applied and
+ * `date` moved to the occurrence's own start day. Returns null when the
+ * overridden endDate no longer covers `iso`. Never mutates `span`.
+ */
+function resolveWithOverride(span: EventSpan, start: string, iso: string, override: EventOverride): EventSpan | null {
+  const resolved: EventSpan = { ...span, date: start };
+  if (override.title !== undefined) resolved.title = override.title;
+  if (override.time !== undefined) resolved.time = override.time;
+  if (override.color !== undefined) resolved.color = override.color;
+  if (override.fill !== undefined) resolved.fill = override.fill;
+  if (override.noBg !== undefined) resolved.noBg = override.noBg;
+  if (override.endDate !== undefined) {
+    resolved.endDate = override.endDate;
+    // Shrunken (or malformed) endDate: the occurrence no longer reaches `iso`.
+    if (iso > addDaysISO(start, daysBetweenISO(start, override.endDate))) return null;
+  }
+  return resolved;
+}
+
+/**
+ * Resolve the event as it must appear on `iso`, exceptions included.
+ *
+ * The occurrence is found with occurrenceStartFor; an override stored for its
+ * start day then replaces the fields it names, hides the day entirely when it
+ * is cancelled, and may shrink the occurrence's endDate. An override endDate
+ * can also extend an occurrence past the series' own range, so when the plain
+ * lookup misses, override entries with their own endDate are consulted (their
+ * key must still be a real occurrence start of the series). The input span is
+ * never mutated; the returned span is a fresh copy whose `date` is the
+ * occurrence's start day.
+ */
+export function resolveOccurrence(span: EventSpan, iso: string): { start: string; span: EventSpan } | null {
+  const start = occurrenceStartFor(span, iso);
+  if (start) {
+    const override = span.overrides?.[start];
+    if (!override) return { start, span: { ...span, date: start } };
+    if (override.cancelled) return null;
+    const resolved = resolveWithOverride(span, start, iso, override);
+    return resolved ? { start, span: resolved } : null;
+  }
+
+  // Extension fallback: an override's endDate may reach days the base range
+  // does not cover, which occurrenceStartFor can never find by itself.
+  const overrides = span.overrides;
+  if (!overrides) return null;
+  let extended: string | null = null;
+  for (const key of Object.keys(overrides)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || key > iso) continue;
+    const override = overrides[key];
+    if (override.cancelled || override.endDate === undefined || override.endDate < iso) continue;
+    if (occurrenceStartFor(span, key) !== key) continue; // key must start a real occurrence
+    if (extended === null || key > extended) extended = key;
+  }
+  if (!extended) return null;
+  const resolved = resolveWithOverride(span, extended, iso, overrides[extended]);
+  return resolved ? { start: extended, span: resolved } : null;
 }
 
 /**

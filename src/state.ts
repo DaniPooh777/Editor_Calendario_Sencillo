@@ -7,6 +7,8 @@
  * privacy wipes, InPrivate windows and origin changes.
  */
 
+import type { EventOverride } from './calendar';
+
 export interface Category {
   id: string;
   name: string;
@@ -44,6 +46,8 @@ export interface CalendarEvent {
    * means it repeats forever.
    */
   recurrenceCount?: number;
+  /** Per-occurrence exceptions keyed by the occurrence's start day (YYYY-MM-DD). */
+  overrides?: Record<string, EventOverride>;
 }
 
 export interface AppState {
@@ -110,6 +114,33 @@ function isPositiveInt(value: unknown): value is number {
 
 const RECURRENCES = ['semanal', 'mensual', 'anual'] as const;
 
+/** Return a well-shaped override from arbitrary stored data, or null when nothing valid remains. */
+function sanitizeOverride(value: unknown): EventOverride | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Partial<EventOverride> & Record<string, unknown>;
+  const clean: EventOverride = {};
+  if (typeof raw.cancelled === 'boolean') clean.cancelled = raw.cancelled;
+  if (typeof raw.fill === 'boolean') clean.fill = raw.fill;
+  if (typeof raw.noBg === 'boolean') clean.noBg = raw.noBg;
+  if (typeof raw.title === 'string' && raw.title !== '') clean.title = raw.title;
+  if (typeof raw.time === 'string') clean.time = raw.time;
+  if (isValidColor(raw.color)) clean.color = raw.color;
+  if (isIsoDate(raw.endDate)) clean.endDate = raw.endDate;
+  return Object.keys(clean).length > 0 ? clean : null;
+}
+
+/** Keep only well-shaped per-occurrence exceptions, keyed by a real ISO date. */
+function sanitizeOverrides(raw: unknown): Record<string, EventOverride> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const overrides: Record<string, EventOverride> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isIsoDate(key)) continue;
+    const override = sanitizeOverride(value);
+    if (override) overrides[key] = override;
+  }
+  return Object.keys(overrides).length > 0 ? overrides : undefined;
+}
+
 /**
  * Return a well-shaped CalendarEvent from arbitrary stored data, or null when
  * the event is unusable (broken title, date or color). Optional fields with a
@@ -146,6 +177,8 @@ function sanitizeEvent(raw: unknown): CalendarEvent | null {
   }
   if (isPositiveInt(ev.recurrenceInterval)) clean.recurrenceInterval = ev.recurrenceInterval;
   if (isPositiveInt(ev.recurrenceCount)) clean.recurrenceCount = ev.recurrenceCount;
+  const overrides = sanitizeOverrides(ev.overrides);
+  if (overrides) clean.overrides = overrides;
   return clean;
 }
 
