@@ -182,6 +182,88 @@ test('a recurring multi-day event is found through any of its days', () => {
   assert.equal(occurrenceStartFor(span, '2026-03-12'), null); // past the run
 });
 
+test('a multi-day weekly run longer than its period stays drawn on every day', () => {
+  // Monday 2026-03-02 running for 12 days, repeated every second Monday: the
+  // days beyond the first week still belong to the first occurrence's run.
+  const span = {
+    date: '2026-03-02',
+    endDate: '2026-03-13',
+    recurrence: 'semanal' as const,
+    recurrenceInterval: 2,
+  };
+  assert.equal(occurrenceStartFor(span, '2026-03-02'), '2026-03-02');
+  assert.equal(occurrenceStartFor(span, '2026-03-10'), '2026-03-02'); // more than one week after the start
+  assert.equal(occurrenceStartFor(span, '2026-03-13'), '2026-03-02'); // the last day of the run
+  assert.equal(occurrenceStartFor(span, '2026-03-16'), '2026-03-16'); // the next occurrence
+  assert.equal(occurrenceStartFor(span, '2026-03-28'), null); // past the second run
+  assert.equal(occurrenceStartFor(span, '2026-02-25'), null); // never before the anchor
+});
+
+test('a multi-day monthly run longer than its period stays drawn on every day', () => {
+  // 31 January running to 31 March: February has no occurrence start, so the
+  // days in March still hang off the January occurrence.
+  const span = { date: '2026-01-31', endDate: '2026-03-31', recurrence: 'mensual' as const };
+  assert.equal(occurrenceStartFor(span, '2026-02-20'), '2026-01-31');
+  assert.equal(occurrenceStartFor(span, '2026-03-10'), '2026-01-31'); // more than 31 days after the start
+  assert.equal(occurrenceStartFor(span, '2026-03-31'), '2026-03-31'); // its own occurrence
+  assert.equal(occurrenceStartFor(span, '2026-04-01'), '2026-03-31'); // inside the March run
+});
+
+test('an anual series lands on the same month and day every year', () => {
+  const span = { date: '2026-05-14', recurrence: 'anual' as const };
+  assert.equal(occurrenceStartFor(span, '2026-05-14'), '2026-05-14');
+  assert.equal(occurrenceStartFor(span, '2027-05-14'), '2027-05-14');
+  assert.equal(occurrenceStartFor(span, '2026-06-14'), null); // wrong month
+  assert.equal(occurrenceStartFor(span, '2027-05-15'), null); // wrong day
+  // 29 February only exists in leap years: the other years are skipped.
+  const leapDay = { date: '2028-02-29', recurrence: 'anual' as const };
+  assert.equal(occurrenceStartFor(leapDay, '2029-02-28'), null);
+  assert.equal(occurrenceStartFor(leapDay, '2032-02-29'), '2032-02-29');
+});
+
+test('an anual series counts only the years its date exists', () => {
+  const span = { date: '2026-05-14', recurrence: 'anual' as const, recurrenceCount: 2 };
+  assert.equal(occurrenceStartFor(span, '2026-05-14'), '2026-05-14');
+  assert.equal(occurrenceStartFor(span, '2027-05-14'), '2027-05-14'); // occurrence 2, at the cap
+  assert.equal(occurrenceStartFor(span, '2028-05-14'), null); // occurrence 3, past the cap
+  const leapDay = { date: '2028-02-29', recurrence: 'anual' as const, recurrenceCount: 2 };
+  assert.equal(occurrenceIndex(leapDay, '2032-02-29'), 2); // 2029–2031 skipped, not counted
+});
+
+test('recurrenceUntil cuts the series inclusively', () => {
+  const span = { date: '2026-03-04', recurrence: 'semanal' as const, recurrenceUntil: '2026-03-18' };
+  assert.equal(occurrenceStartFor(span, '2026-03-11'), '2026-03-11');
+  assert.equal(occurrenceStartFor(span, '2026-03-18'), '2026-03-18'); // the limit day itself still happens
+  assert.equal(occurrenceStartFor(span, '2026-03-25'), null); // after the limit
+  assert.equal(occurrenceStartFor(span, '2026-04-01'), null);
+});
+
+test('recurrenceUntil only checks the day an occurrence starts', () => {
+  // A run that starts before the limit plays out completely, even past it.
+  const span = {
+    date: '2026-03-15',
+    endDate: '2026-03-17',
+    recurrence: 'semanal' as const,
+    recurrenceUntil: '2026-03-16',
+  };
+  assert.equal(occurrenceStartFor(span, '2026-03-17'), '2026-03-15'); // the run is not truncated
+  assert.equal(occurrenceStartFor(span, '2026-03-22'), null); // the next run starts after the limit
+  // A single event with an until date before it simply does not exist.
+  const gone = { date: '2026-03-20', recurrenceUntil: '2026-03-18' };
+  assert.equal(occurrenceStartFor(gone, '2026-03-20'), null);
+});
+
+test('recurrenceUntil and the repeat count both apply', () => {
+  const span = {
+    date: '2026-03-04',
+    recurrence: 'semanal' as const,
+    recurrenceCount: 2,
+    recurrenceUntil: '2026-03-18',
+  };
+  assert.equal(occurrenceStartFor(span, '2026-03-11'), '2026-03-11'); // occurrence 2, within both
+  assert.equal(occurrenceStartFor(span, '2026-03-18'), null); // occurrence 3: past the count, before the until
+});
+
 test('truncating a series keeps exactly the occurrences before the deleted one', () => {
   // Deleting an occurrence sets recurrenceCount to occurrenceIndex - 1, so this
   // pins that the two functions agree about where an occurrence sits.

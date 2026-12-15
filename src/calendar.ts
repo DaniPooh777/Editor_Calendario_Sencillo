@@ -81,7 +81,7 @@ export function toTimeInputValue(raw: string | undefined): string {
 export interface EventSpan {
   date: string;
   endDate?: string;
-  recurrence?: 'semanal' | 'mensual';
+  recurrence?: 'semanal' | 'mensual' | 'anual';
   /** Weekdays a weekly series lands on, 0 = Monday … 6 = Sunday. */
   recurrenceDays?: number[];
   /** Weeks between weekly occurrences; 1 or missing = every week. */
@@ -91,6 +91,11 @@ export interface EventSpan {
    * Missing or < 1 means unlimited.
    */
   recurrenceCount?: number;
+  /**
+   * Inclusive end date of the series: an occurrence that starts after this
+   * day does not exist. A run that starts on or before it plays out whole.
+   */
+  recurrenceUntil?: string;
 }
 
 /** Monday of the week that contains `iso` (0 = Monday weeks). */
@@ -119,23 +124,25 @@ function isWeeklyOccurrence(span: EventSpan, iso: string): boolean {
 function isOccurrenceStart(span: EventSpan, iso: string): boolean {
   if (!span.recurrence) return iso === span.date;
   if (span.recurrence === 'semanal') return isWeeklyOccurrence(span, iso);
-  return iso.slice(8) === span.date.slice(8); // same day of the month
+  if (span.recurrence === 'anual') return iso.slice(4) === span.date.slice(4); // same month and day
+  return iso.slice(8) === span.date.slice(8); // mensual: same day of the month
 }
 
 /**
  * Start day of the occurrence that covers `iso`, or null when the event does
- * not reach that day. Repeated series look back at most one period (a week or
- * a month): that finds the covering run and keeps rendering bounded.
+ * not reach that day. A covering occurrence can only start within the event's
+ * own run length, so the lookback is bounded by the duration — not by the
+ * repeat period — and a recurring range is drawn complete on every day it
+ * covers, however long it runs.
  */
 function occurrenceStartRaw(span: EventSpan, iso: string): string | null {
   const duration = span.endDate && span.endDate > span.date ? daysBetweenISO(span.date, span.endDate) : 0;
   if (!span.recurrence) {
     return iso >= span.date && iso <= addDaysISO(span.date, duration) ? span.date : null;
   }
-  const lookback = span.recurrence === 'semanal' ? 7 : 31;
-  for (let back = 0; back <= Math.min(duration, lookback); back++) {
+  for (let back = 0; back <= duration; back++) {
     const start = addDaysISO(iso, -back);
-    if (start < span.date) return null;
+    if (start < span.date) return null; // the earliest start of the series stays span.date
     if (isOccurrenceStart(span, start)) return start;
   }
   return null;
@@ -154,6 +161,19 @@ export function recurrenceLimit(span: EventSpan): number {
  */
 export function occurrenceIndex(span: EventSpan, startIso: string): number {
   if (!span.recurrence) return 1;
+
+  if (span.recurrence === 'anual') {
+    // Years where the month+day does not exist (29 February) are skipped, so
+    // they must not consume a slot: count real occurrences from the anchor.
+    const [startYear, startMonth] = span.date.split('-').map(Number);
+    const endYear = Number(startIso.slice(0, 4));
+    const day = Number(span.date.slice(8));
+    let index = 0;
+    for (let year = startYear; year <= endYear; year++) {
+      if (day <= new Date(year, startMonth, 0).getDate()) index++; // 0 = last day of that month
+    }
+    return index;
+  }
 
   if (span.recurrence === 'mensual') {
     // Months where the day does not exist are skipped, so they must not
@@ -186,11 +206,13 @@ export function occurrenceIndex(span: EventSpan, startIso: string): number {
 
 /**
  * Start day of the occurrence that covers `iso`, or null when the event does
- * not reach that day or the series already used up its repeat count.
+ * not reach that day, the series already used up its repeat count, or the
+ * occurrence starts after the series' until date.
  */
 export function occurrenceStartFor(span: EventSpan, iso: string): string | null {
   const start = occurrenceStartRaw(span, iso);
   if (!start) return null;
+  if (span.recurrenceUntil && start > span.recurrenceUntil) return null;
   const limit = recurrenceLimit(span);
   if (limit && occurrenceIndex(span, start) > limit) return null;
   return start;
