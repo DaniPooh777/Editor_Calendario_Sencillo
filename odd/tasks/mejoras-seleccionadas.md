@@ -82,6 +82,23 @@ Cita: "Imprimir el mes en A4"
 Cita: "Al apretar Ctrl+P, el mes saldría prolijo en una hoja A4 horizontal, sin la barra de herramientas ni las decoraciones de la estación."
 - Reglas `@media print`: A4 horizontal, sin barra de herramientas ni decoraciones, el calendario y las notas completos.
 
+
+### S16 — El diálogo de evento se adapta a su contenido
+Cita usuario: "Hay un momento que hay tantas cosas que hay que hacer scroll. El vertical no pasa nada, el problema es el horizontal. La idea es que el rectángulo pueda variar el tamaño dependiendo de los elementos."
+- El diálogo de evento no recorta contenido en horizontal: el pie con Eliminar / Duplicar / Cancelar / Guardar se ve completo (los botones envuelven si hace falta) y el ancho del diálogo se adapta al contenido dentro de un máximo del viewport. El scroll vertical sigue permitido.
+
+### S17 — Sin línea dura entre los días de la semana y las casillas
+Cita usuario: "En modo claro hay una línea negra entre los recuadros del calendario y los días de la semana. En modo oscuro lo mismo pero línea clara."
+- La fila de días de la semana pierde el borde inferior grueso (var(--ink)); queda sin línea o con una línea suave acorde a las demás, igual en tema claro y oscuro.
+
+### S18 — El cartel de guardado no agranda la barra superior
+Cita usuario: "No me gusta la disposición en la que sale guardado haciendo más grande la barra superior a lo ancho."
+- El estado de guardado («Guardando…» / «Guardado» / «No se pudo guardar») se muestra sin cambiar el tamaño ni el salto de línea de la barra superior (fuera del flujo, por ejemplo un cartel flotante fijo abajo a la derecha), y sigue sin salir en la captura PNG.
+
+### S19 — Impresión: todo en una sola página A4
+Cita usuario: "La sección de notas está cortada entre páginas cuando debería comenzar en la misma página, otra cosa que destro de notas se desborde (eso no cuenta ahora). Además, si el mes es muy largo se desborda en vez de quedarse en la misma página."
+- Al imprimir, el calendario y las notas quedan juntos en una sola página A4 horizontal: el contenido se escala para entrar en el área imprimible (un mes de 6 semanas y las columnas de notas incluidas) en vez de cortarse entre páginas. El desborde interno de las notas queda fuera de alcance.
+
 ## Tasks
 
 - T1 · S2, S14 · `src/calendar.ts` + `tests/calendar.test.ts` (lógica pura: lookback sin tope, repetición anual, `recurrenceUntil`) · worker · commit: 409d128
@@ -97,6 +114,8 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - T6 · S10, S12 · `src/render.ts`, `src/main.ts`, `src/style.css`, `index.html` (teclado en la grilla, aria-label, aria-live, focus-visible, reduced-motion) · worker · commit: e912b32
 - T7 · S11 · `src/main.ts` (pila de deshacer/rehacer con notas, estación y tema) · worker · commit: 06418f7
 - T8 · S3, S15 · `src/style.css`, `src/render.ts` (contraste por luminancia y `@media print`) · worker · commit: b1242fe
+- T9 · S16, S17, S18 · `index.html`, `src/main.ts`, `src/style.css` (diálogo adaptable, línea suave de días, cartel de guardado fuera del flujo) · worker · commit: 9f30c01
+- T10 · S19 · `src/style.css`, `src/main.ts` (impresión a una sola página A4 con escala calculada) · worker · commit: a41e605
 
 ## Log
 
@@ -105,3 +124,5 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - L3 (usuario, selección en la tabla `mejoras-calendario` v4): filas seleccionadas = `hasta-invalido, multidia-repetido, contraste-oscuro, guardado, respaldo-rotativo, localstorage-guard, validar-entrada, ocurrencia-unica, fecha-inicio, teclado-grilla, redo-undo, aria-foco, duplicar-evento, repeticion-avanzada, print`; no seleccionadas: `hora-perdida`, `ics`, `fuentes-tokens`, `performance`.
 - L4 (verificación independiente de T3, `gentle-ai-verify`): veredicto PASS para S8 con dos advertencias. Advertencia 1 corregida: al resolver una ocurrencia posterior de una serie de varios días, `endDate` base quedaba absoluto (`endDate < date`); se desplaza por los mismos días que `date` (commit d41d507, test de regresión en tests/occurrence-overrides.test.ts). Advertencia 2 (título con solo espacios) es consistente con la regla de `sanitizeEvent` y se deja igual.
 - L5 (cierre, 2026-12-15): las 15 filas seleccionadas quedaron implementadas y verificadas. Evidencia del padre sobre copia aislada (dist + server.mjs + copia de los datos reales en /tmp, puerto 5193, borrada al terminar): días de la semana visibles («Lunes … Domingo», 754px = ancho de la grilla, 33px de alto, sin desbordes), diálogo con «Fecha de inicio», repetición con «Todos los años» y campo «Hasta (fecha)» que aparece al elegir repetición, teclado 2027-01-12 → ArrowRight 2027-01-13 → ArrowDown 2027-01-20 y Enter abre «Nuevo evento» con 2027-01-20, y tras cambiar el tema el cartel muestra «Guardado» (aria-live=polite) mientras el servidor rota datos-calendario.json.bak-1. `npm test` 91/91, `tsc --noEmit` limpio, `vite build` OK. Los 15 S# cubiertos: S1–S15.
+- L6 (usuario, revisión 2026-12-15): "Hay un momento que hay tantas cosas que hay que hacer scroll. El vertical no pasa nada, el problema es el horizontal. La idea es que el rectángulo pueda variar el tamaño dependiendo de los elementos." / "En modo claro hay una línea negra entre los recuadros del calendario y los días de la semana. En modo oscuro lo mismo pero línea clara." / "No me gusta la disposición en la que sale guardado haciendo más grande la barra superior a lo ancho." / "La sección de notas está cortada entre páginas cuando debería comenzar en la misma página, otra cosa que destro de notas se desborde (eso no cuenta ahora). Además, si el mes es muy largo se desborda en vez de quedarse en la misma página." → S16–S19, T9–T10.
+- L7 (cierre de la revisión): T9 (9f30c01) y T10 (a41e605) verificados con smoke en Chromium headless. T9: diálogo 720px con pares en dos columnas y pie completo (también a 480px), borde de días 1px suave (rgb(216,205,184) claro / rgb(75,68,58) oscuro), barra superior idéntica 1192×62 antes/durante/después del cartel flotante. T10: zoom de impresión 0.865 (mes normal, 1192×714) y 0.217 (mes de 6 semanas + notas de 160 líneas, 4744×824), ambos con Page.printToPDF en 1 sola página A4 horizontal; zoom vuelve a 1 en pantalla. `npm test` 91/91 y `tsc` limpio tras cada commit.
