@@ -29,7 +29,12 @@ En el diálogo rellenas:
   - **Hasta (fecha)** corta la serie el día que elijas (último día que se repite). Se puede combinar con **Repetir (veces)**; si la dejas vacía o quitas la repetición, no se guarda.
 - **Color**, **Colorear toda la casilla** o **Sin fondo**.
 
-> Cuando editas una ocurrencia se edita **toda la serie**. Cuando **borras** una ocurrencia, se borran esa y las siguientes: las anteriores quedan intactas. Si borras la primera, desaparece el evento entero.
+> Cuando editas o **borras una ocurrencia de un evento que se repite**, el diálogo pregunta **«¿Solo esta fecha o todas las de la serie?»**:
+>
+> - **Solo esta fecha**: el cambio (o el borrado) vale para ese día nada más. En el evento se guarda una excepción para esa fecha —título, hora, color, duración o «cancelado»— y el resto de la serie sigue como siempre.
+> - **Todas las de la serie** (la opción marcada por defecto): el cambio se aplica a toda la serie y, si **borras**, se borran esa ocurrencia y todas las siguientes: las anteriores quedan intactas. Si borras la primera, desaparece el evento entero.
+>
+> Las casillas de fecha y «Hasta» cambian según la opción elegida: con «Solo esta fecha» muestran el día de esa ocurrencia; con «Todas las de la serie», el inicio de la serie.
 
 > Al editar un evento, **Duplicar** (o `Ctrl+D` con el diálogo abierto) cierra la edición y abre el diálogo de creación ya relleno con título, hora, color y opciones, sobre el mismo día: elige otro día y guarda para crear la copia. El evento original no se toca.
 
@@ -41,6 +46,8 @@ En el diálogo rellenas:
 | **Modo oscuro** | Alterna entre tema claro y oscuro |
 | **Pincel** | Eliges un color; con `✕` limpias el color y los eventos nacen "sin fondo" |
 | **Copiar Calendario** | Genera el PNG del mes y lo copia al portapapeles (si el navegador lo bloquea, lo descarga) |
+
+Junto a los botones, un cartelito pequeño avisa cómo va el guardado automático: **«Guardando…»** mientras se envía el cambio, **«Guardado»** cuando llegó al archivo y **«No se pudo guardar»** si falló (por ejemplo, con el servidor cerrado; se reintenta solo). El cartelito nunca sale en la imagen que copias.
 
 ### Notas del mes
 

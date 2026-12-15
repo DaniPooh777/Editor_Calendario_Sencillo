@@ -36,6 +36,8 @@
           </svg>
           <span id="copy-btn-label">Copiar Calendario</span>
         </button>
+
+        <span id="save-status" class="save-status" data-export-exclude role="status" aria-live="polite" hidden></span>
       </header>
 
       <main id="capture-area" class="capture-area">
@@ -165,6 +167,17 @@
           <input type="checkbox" id="event-nobg" />
           Sin fondo (solo el texto)
         </label>
+        <div class="field field-scope" id="event-scope-field" hidden>
+          <span class="field-label">¿Solo esta fecha o todas las de la serie?</span>
+          <label class="field-check">
+            <input type="radio" name="event-scope" value="single" />
+            Solo esta fecha
+          </label>
+          <label class="field-check">
+            <input type="radio" name="event-scope" value="series" checked />
+            Todas las de la serie
+          </label>
+        </div>
         <div id="event-error" class="dialog-error" role="alert" hidden></div>
         <div class="dialog-actions">
           <button type="button" id="event-delete" class="btn btn-danger">Eliminar</button>

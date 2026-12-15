@@ -150,6 +150,26 @@ body {
   background: var(--cell-hover);
 }
 
+/* Save status (S4): a quiet line that says whether the last change reached the
+   disk. Green when saved, warm red on failure; readable in both themes. */
+.save-status {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #4d7c5f;
+}
+
+.save-status-error {
+  color: #8f3527;
+}
+
+body[data-theme='oscuro'] .save-status {
+  color: #8fce9f;
+}
+
+body[data-theme='oscuro'] .save-status-error {
+  color: #ffa89b;
+}
+
 .brush {
   display: flex;
   align-items: center;
@@ -918,6 +938,19 @@ select.input {
   height: 16px;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+/* S8: scope question for a recurring series — one date or the whole series. */
+.field-scope {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--field-bg);
+}
+
+.field-scope .field-label {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Inline error message (S1): readable on the panel surface in both themes. */

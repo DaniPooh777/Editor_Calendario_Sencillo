@@ -1,9 +1,9 @@
 /** DOM rendering. Reads state, writes DOM. Never mutates state. */
 
-import { getMonthGrid, monthKey, MONTHS_ES, occurrenceStartFor, WEEKDAYS_ES } from './calendar';
+import { getMonthGrid, monthKey, MONTHS_ES, resolveOccurrence, WEEKDAYS_ES, type EventSpan } from './calendar';
 import { renderDecorations } from './decorations';
 import { scheduleNotesLayout } from './notes-columns';
-import { BRUSH_COLORS, type AppState, type CalendarEvent } from './state';
+import { BRUSH_COLORS, type AppState } from './state';
 
 /** Escape user text before inserting as HTML. */
 export function esc(value: string): string {
@@ -50,35 +50,40 @@ export function renderBrush(state: AppState): void {
   if (none) none.classList.toggle('active', state.brushColor === '');
 }
 
-function eventChip(ev: CalendarEvent): string {
-  const time = ev.time ? `<small>${esc(ev.time)}</small>` : '';
-  const style = ev.noBg ? 'style="background:transparent"' : `style="background:${esc(ev.color)}"`;
-  return `<button type="button" class="event-chip${ev.noBg ? ' event-no-bg' : ''}" data-event-id="${esc(ev.id)}" draggable="true" ${style} title="Editar: ${esc(stripTags(ev.title))}">${ev.title}${time}</button>`;
+function eventChip(entry: DayEntry): string {
+  const time = entry.ev.time ? `<small>${esc(entry.ev.time)}</small>` : '';
+  const style = entry.ev.noBg ? 'style="background:transparent"' : `style="background:${esc(entry.ev.color ?? '')}"`;
+  return `<button type="button" class="event-chip${entry.ev.noBg ? ' event-no-bg' : ''}" data-event-id="${esc(entry.id)}" data-occurrence-start="${esc(entry.start)}" draggable="true" ${style} title="Editar: ${esc(stripTags(entry.ev.title ?? ''))}">${entry.ev.title}${time}</button>`;
 }
 
 /** Whole-cell (all-day) event: transparent label over the painted cell. */
-function fillLabel(ev: CalendarEvent): string {
-  const time = ev.time ? `<small>${esc(ev.time)}</small>` : '';
-  return `<button type="button" class="fill-label" data-event-id="${esc(ev.id)}" draggable="true" title="Editar: ${esc(stripTags(ev.title))}">${ev.title}${time}</button>`;
+function fillLabel(entry: DayEntry): string {
+  const time = entry.ev.time ? `<small>${esc(entry.ev.time)}</small>` : '';
+  return `<button type="button" class="fill-label" data-event-id="${esc(entry.id)}" data-occurrence-start="${esc(entry.start)}" draggable="true" title="Editar: ${esc(stripTags(entry.ev.title ?? ''))}">${entry.ev.title}${time}</button>`;
 }
 
 /** Later day of a multi-day event: a slim bar, still clickable to edit. */
-function continuationBar(ev: CalendarEvent): string {
-  const style = ev.noBg ? 'style="background:transparent"' : `style="background:${esc(ev.color)}"`;
-  return `<span class="event-continuation${ev.noBg ? ' event-no-bg' : ''}" data-event-id="${esc(ev.id)}" draggable="true" ${style} title="Continúa: ${esc(stripTags(ev.title))}"></span>`;
-}
-
-/** An event covering the cell, and whether this day starts its run. */
-interface DayEntry {
-  ev: CalendarEvent;
-  kind: 'start' | 'middle';
-  /** True when the event spans several days (endDate after the start). */
-  multiDay: boolean;
+function continuationBar(entry: DayEntry): string {
+  const style = entry.ev.noBg ? 'style="background:transparent"' : `style="background:${esc(entry.ev.color ?? '')}"`;
+  return `<span class="event-continuation${entry.ev.noBg ? ' event-no-bg' : ''}" data-event-id="${esc(entry.id)}" data-occurrence-start="${esc(entry.start)}" draggable="true" ${style} title="Continúa: ${esc(stripTags(entry.ev.title ?? ''))}"></span>`;
 }
 
 function renderEntry(entry: DayEntry): string {
-  if (entry.kind === 'middle') return continuationBar(entry.ev);
-  return entry.ev.fill ? fillLabel(entry.ev) : eventChip(entry.ev);
+  if (entry.kind === 'middle') return continuationBar(entry);
+  return entry.ev.fill ? fillLabel(entry) : eventChip(entry);
+}
+
+/** One day's view of an event: the effective occurrence fields to draw. */
+interface DayEntry {
+  /** Real event id (the chip's edit/drag target). */
+  id: string;
+  /** The occurrence's own start day: the per-date override key. */
+  start: string;
+  /** Fields as they must appear on this day (override applied). */
+  ev: EventSpan;
+  kind: 'start' | 'middle';
+  /** True when the occurrence spans several days (endDate after its start). */
+  multiDay: boolean;
 }
 
 export function renderGrid(state: AppState): void {
@@ -94,12 +99,17 @@ export function renderGrid(state: AppState): void {
           // later days get a continuation bar.
           const dayEntries: DayEntry[] = [];
           for (const ev of state.events) {
-            const start = occurrenceStartFor(ev, cell.iso);
-            if (!start) continue;
+            // The day is drawn from the resolved occurrence: a per-date
+            // override (changed fields or cancelled) is what the grid shows.
+            const occurrence = resolveOccurrence(ev, cell.iso);
+            if (!occurrence) continue;
             dayEntries.push({
-              ev,
-              kind: start === cell.iso ? 'start' : 'middle',
-              multiDay: ev.endDate !== undefined && ev.endDate > ev.date,
+              id: ev.id,
+              start: occurrence.start,
+              ev: occurrence.span,
+              kind: occurrence.start === cell.iso ? 'start' : 'middle',
+              multiDay:
+                occurrence.span.endDate !== undefined && occurrence.span.endDate > occurrence.span.date,
             });
           }
 
@@ -112,7 +122,7 @@ export function renderGrid(state: AppState): void {
 
           // Whole-cell (all-day) events always render on top of regular chips
           // inside the centred group, regardless of creation order.
-          const fillEvent = dayEntries.find((entry) => entry.kind === 'start' && entry.ev.fill)?.ev;
+          const fillEvent = dayEntries.find((entry) => entry.kind === 'start' && entry.ev.fill);
           const eventsHtml = dayEntries
             .filter((entry) => !entry.multiDay)
             .sort((a, b) => Number(b.ev.fill ?? false) - Number(a.ev.fill ?? false))
@@ -123,7 +133,7 @@ export function renderGrid(state: AppState): void {
           if (!cell.inMonth) classes.push('other-month');
           if (fillEvent) classes.push('cell-filled');
           const fillStyle = fillEvent
-            ? ` style="background:${fillEvent.noBg ? 'transparent' : esc(fillEvent.color)}"`
+            ? ` style="background:${fillEvent.ev.noBg ? 'transparent' : esc(fillEvent.ev.color ?? '')}"`
             : '';
           const multiDayStrip = multiDayHtml ? `<div class="cell-allday">${multiDayHtml}</div>` : '';
           return `<div class="${classes.join(' ')}" data-iso="${cell.iso}"${fillStyle}>

@@ -2,18 +2,20 @@
 
 import './style.css';
 import { copyCalendarImage } from './capture';
-import { addDaysISO, daysBetweenISO, isoWeekday, monthKey, occurrenceIndex, occurrenceStartFor, toISO, toTimeInputValue } from './calendar';
+import { addDaysISO, daysBetweenISO, isoWeekday, monthKey, occurrenceIndex, resolveOccurrence, toISO, toTimeInputValue } from './calendar';
 import { renderAll, renderBrush, renderGrid, renderNotes, renderTitle, stripTags } from './render';
 import { installNotesColumnLayout, scheduleNotesLayout } from './notes-columns';
 import {
   BRUSH_COLORS,
   loadState,
   loadStateSmart,
+  onSaveStatus,
   saveState,
   uid,
   type AppState,
   type CalendarEvent,
   type Category,
+  type SaveStatus,
 } from './state';
 
 // Instant placeholder from localStorage so wiring can proceed synchronously;
@@ -31,6 +33,25 @@ function commit(): void {
   saveState(state);
   renderAll(state);
 }
+
+// ---------------------------------------------------------------------------
+// Save status (S4): a small toolbar line that tells whether the last change
+// reached the disk («Guardado» / «Guardando…» / «No se pudo guardar»). Excluded
+// from the exported image and announced politely to screen readers.
+// ---------------------------------------------------------------------------
+
+const saveStatusEl = document.getElementById('save-status');
+const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
+  guardando: 'Guardando…',
+  guardado: 'Guardado',
+  error: 'No se pudo guardar',
+};
+onSaveStatus((status) => {
+  if (!saveStatusEl) return;
+  saveStatusEl.textContent = SAVE_STATUS_TEXT[status];
+  saveStatusEl.classList.toggle('save-status-error', status === 'error');
+  saveStatusEl.hidden = false;
+});
 
 // ---------------------------------------------------------------------------
 // Undo for events and legend (Ctrl+Z). Notes keep their native text undo.
@@ -247,6 +268,10 @@ const eventDelete = el<HTMLButtonElement>('event-delete');
 const eventDuplicate = el<HTMLButtonElement>('event-duplicate');
 const eventError = el<HTMLDivElement>('event-error');
 const eventHeading = el('event-dialog-heading');
+const eventScopeField = el<HTMLDivElement>('event-scope-field');
+const eventScopeInputs = Array.from(
+  document.querySelectorAll<HTMLInputElement>('input[name="event-scope"]'),
+);
 
 /** S1: show an inline validation error and keep the dialog open. */
 function showEventError(message: string): void {
@@ -261,6 +286,11 @@ function clearEventError(): void {
 // Fixing either date hides the stale error right away.
 eventStart.addEventListener('change', clearEventError);
 eventEnd.addEventListener('change', clearEventError);
+
+// Switching the scope swaps the date fields to the terms of that scope.
+for (const input of eventScopeInputs) {
+  input.addEventListener('change', syncScopeDateFields);
+}
 
 /** Weekday of the dialog's start day (0 = Monday … 6 = Sunday). */
 function dialogStartWeekday(): number {
@@ -277,6 +307,40 @@ function checkedRecurrenceDays(): number[] {
 
 function setRecurrenceDays(days: number[]): void {
   for (const input of eventDayInputs) input.checked = days.includes(Number(input.value));
+}
+
+/** S8 scope of the next edit/delete on a series: one day or the whole series. */
+function occurrenceScope(): 'single' | 'series' {
+  return eventScopeInputs.find((input) => input.checked)?.value === 'single' ? 'single' : 'series';
+}
+
+function resetOccurrenceScope(): void {
+  const series = eventScopeInputs.find((input) => input.value === 'series');
+  if (series) series.checked = true;
+}
+
+/**
+ * S8: "Fecha de inicio" and "Hasta" mean a different day in each scope. For
+ * «Todas las de la serie» they hold the series' anchor (today's semantics);
+ * for «Solo esta fecha» they hold the clicked occurrence's own start and last
+ * day, so the exception written for it lands on the right dates. A field the
+ * user has typed into keeps its value: the swap only fills untouched fields.
+ */
+let seriesStart = '';
+let seriesEnd = '';
+let occurrenceStartIso = '';
+let occurrenceEnd = '';
+const scopeTouched = new Set<HTMLInputElement>();
+
+function syncScopeDateFields(): void {
+  if (eventScopeField.hidden) return;
+  const single = occurrenceScope() === 'single';
+  if (!scopeTouched.has(eventStart)) eventStart.value = single ? occurrenceStartIso : seriesStart;
+  if (!scopeTouched.has(eventEnd)) eventEnd.value = single ? occurrenceEnd : seriesEnd;
+}
+
+for (const input of [eventStart, eventEnd]) {
+  input.addEventListener('input', () => scopeTouched.add(input));
 }
 
 /**
@@ -331,6 +395,8 @@ function openCreateDialog(iso: string, prefill?: EventPrefill): void {
   eventUntil.value = '';
   setRecurrenceDays([]);
   syncRecurrenceFields(false);
+  eventScopeField.hidden = true;
+  resetOccurrenceScope();
   eventDelete.hidden = true;
   eventDuplicate.hidden = true;
   eventDialog.showModal();
@@ -342,17 +408,26 @@ function openEditDialog(ev: CalendarEvent, occurrenceIso: string): void {
   editingOccurrenceIso = occurrenceIso;
   clearEventError();
   eventIso.value = ev.date;
-  eventStart.value = ev.date;
   eventId.value = ev.id;
+  // The dialog is prefilled with the occurrence as the grid draws it: a
+  // per-date override (or the shifted occurrence of a series) replaces the
+  // series' own fields on that day.
+  const view = ev.recurrence ? resolveOccurrence(ev, occurrenceIso)?.span : undefined;
+  const shown = view ?? ev;
   // Titles are plain text now; strip tags left over from rich-title data.
-  eventTitle.value = stripTags(ev.title);
+  eventTitle.value = stripTags(shown.title ?? '');
   // The time field is a native hour/minute picker, so legacy free-text values
   // ("9:00") are normalised to the "HH:MM" it accepts.
-  eventTime.value = toTimeInputValue(ev.time);
-  eventColor.value = ev.color;
-  eventFill.checked = ev.fill === true;
-  eventNoBg.checked = ev.noBg === true;
-  eventEnd.value = ev.endDate ?? '';
+  eventTime.value = toTimeInputValue(shown.time);
+  eventColor.value = shown.color ?? ev.color;
+  eventFill.checked = shown.fill === true;
+  eventNoBg.checked = shown.noBg === true;
+  // Both scope readings of the date fields are kept at hand; the visible ones
+  // follow the selected radio.
+  seriesStart = ev.date;
+  seriesEnd = ev.endDate ?? '';
+  occurrenceStartIso = occurrenceIso;
+  occurrenceEnd = shown.endDate ?? '';
   eventRecurrence.value = ev.recurrence ?? '';
   // Series saved before the weekday picker fall back to the start weekday.
   setRecurrenceDays(ev.recurrenceDays ?? []);
@@ -360,6 +435,13 @@ function openEditDialog(ev: CalendarEvent, occurrenceIso: string): void {
   eventCount.value = ev.recurrenceCount ? String(ev.recurrenceCount) : '';
   eventUntil.value = ev.recurrenceUntil ?? '';
   syncRecurrenceFields(true);
+  // S8: for a series the dialog asks whether the change hits one date or all
+  // of them; a one-off event has nothing to ask.
+  eventScopeField.hidden = !ev.recurrence;
+  resetOccurrenceScope();
+  scopeTouched.clear();
+  eventStart.value = seriesStart;
+  eventEnd.value = seriesEnd;
   eventHeading.textContent = 'Editar evento';
   eventDelete.hidden = false;
   eventDuplicate.hidden = false;
@@ -411,18 +493,33 @@ eventForm.addEventListener('submit', (e) => {
   if (editingEventId) {
     const ev = state.events.find((x) => x.id === editingEventId);
     if (ev) {
-      ev.title = title;
-      ev.time = time || undefined;
-      ev.color = eventColor.value;
-      ev.fill = eventFill.checked ? true : undefined;
-      ev.noBg = eventNoBg.checked ? true : undefined;
-      ev.date = startIso;
-      ev.endDate = endDate;
-      ev.recurrence = recurrence;
-      ev.recurrenceDays = recurrenceDays;
-      ev.recurrenceInterval = recurrenceInterval;
-      ev.recurrenceCount = recurrenceCount;
-      ev.recurrenceUntil = recurrenceUntil;
+      if (ev.recurrence && occurrenceScope() === 'single') {
+        // S8: one date only. The exception is stored under the clicked
+        // occurrence's own start day and the series fields stay untouched —
+        // including the start date, which cannot move a single occurrence.
+        const overrides = ev.overrides ?? (ev.overrides = {});
+        overrides[editingOccurrenceIso] = {
+          title,
+          time: time || undefined,
+          color: eventColor.value,
+          fill: eventFill.checked ? true : undefined,
+          noBg: eventNoBg.checked ? true : undefined,
+          endDate,
+        };
+      } else {
+        ev.title = title;
+        ev.time = time || undefined;
+        ev.color = eventColor.value;
+        ev.fill = eventFill.checked ? true : undefined;
+        ev.noBg = eventNoBg.checked ? true : undefined;
+        ev.date = startIso;
+        ev.endDate = endDate;
+        ev.recurrence = recurrence;
+        ev.recurrenceDays = recurrenceDays;
+        ev.recurrenceInterval = recurrenceInterval;
+        ev.recurrenceCount = recurrenceCount;
+        ev.recurrenceUntil = recurrenceUntil;
+      }
     }
   } else {
     state.events.push({
@@ -450,6 +547,15 @@ eventDelete.addEventListener('click', () => {
   const ev = state.events.find((x) => x.id === editingEventId);
   if (!ev) return;
   pushUndo();
+  // S8: deleting one occurrence of a series stores a cancellation exception
+  // for that date; the rest of the series keeps happening.
+  if (ev.recurrence && occurrenceScope() === 'single' && editingOccurrenceIso) {
+    const overrides = ev.overrides ?? (ev.overrides = {});
+    overrides[editingOccurrenceIso] = { cancelled: true };
+    eventDialog.close();
+    commit();
+    return;
+  }
   // Deleting a repeated occurrence removes it and every later one, never the
   // earlier ones: the series is cut right before the clicked occurrence.
   // Clicking the first occurrence (or a one-off event) deletes the whole event.
@@ -508,8 +614,11 @@ gridEl.addEventListener('click', (e) => {
     const ev = state.events.find((x) => x.id === chip.dataset.eventId);
     if (ev) {
       const cellIso = chip.closest<HTMLElement>('[data-iso]')?.dataset.iso ?? '';
-      // Which occurrence of the series was clicked decides what delete removes.
-      openEditDialog(ev, occurrenceStartFor(ev, cellIso) ?? ev.date);
+      // The chip itself carries the occurrence's start day (the override key);
+      // falling back to a fresh resolve keeps continuation bars consistent.
+      const occurrenceIso =
+        chip.dataset.occurrenceStart ?? resolveOccurrence(ev, cellIso)?.start ?? ev.date;
+      openEditDialog(ev, occurrenceIso);
     }
     return;
   }
