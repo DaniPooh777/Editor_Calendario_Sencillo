@@ -110,6 +110,12 @@ Cita usuario: "El concepto de separarlo por páginas está bien. Mi problema es 
 Cita usuario: "Quiero que si arrastro un evento que se repite a otra casila me pregunte si quiero mover ese o todos"
 - Al soltar un evento con repetición en otra casilla, aparece la pregunta «¿Mover solo esta fecha o todas las de la serie?» con las dos opciones y Cancelar. «Solo esta fecha» mueve únicamente esa ocurrencia (el resto de la serie se queda donde está); «Todas las de la serie» mueve la serie entera, incluidas sus excepciones. Un evento sin repetición se sigue moviendo directo como antes.
 
+
+### S22 — El Enter heredado sigue, pero al vaciar la línea se vuelve al nivel anterior
+Cita usuario: "El problema es que cuando acabo de escibir las listas anidadas no puedo hacer que el siguiente apartado sea desde el principio tras borrar el Enter heredado. Quiero que el Enter heredado sigua pero que si borro toda la línea pueda volver a niveles anteriores."
+- Enter sigue creando la línea nueva al mismo nivel que la anterior (comportamiento actual).
+- Si esa línea se queda vacía (se borra todo su contenido, incluido el guion), su nivel vuelve al de la línea anterior si esa es más superficial, o baja un nivel si la anterior está al mismo nivel o más profunda (nunca por debajo de 0). Así el siguiente apartado se escribe desde el principio sin Shift+Tab.
+
 ## Tasks
 
 - T1 · S2, S14 · `src/calendar.ts` + `tests/calendar.test.ts` (lógica pura: lookback sin tope, repetición anual, `recurrenceUntil`) · worker · commit: 409d128
@@ -129,6 +135,7 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - T10 · S19 · `src/style.css`, `src/main.ts` (impresión a una sola página A4 con escala calculada) · worker · commit: a41e605
 - T11 · S20 · `src/style.css`, `src/main.ts` (impresión en dos páginas: calendario con leyenda / notas) · worker · commit: ba1209b
 - T12 · S21 · `src/main.ts`, `index.html`, `src/style.css`, `docs/uso.md` (pregunta al arrastrar un evento repetido) · worker · commit: 136c8bb
+- T13 · S22 · `src/main.ts`, `docs/uso.md` (nivel de la línea heredada al vaciarla) · worker · commit: adbf658
 
 ## Log
 
@@ -141,3 +148,4 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - L7 (cierre de la revisión): T9 (9f30c01) y T10 (a41e605) verificados con smoke en Chromium headless. T9: diálogo 720px con pares en dos columnas y pie completo (también a 480px), borde de días 1px suave (rgb(216,205,184) claro / rgb(75,68,58) oscuro), barra superior idéntica 1192×62 antes/durante/después del cartel flotante. T10: zoom de impresión 0.865 (mes normal, 1192×714) y 0.217 (mes de 6 semanas + notas de 160 líneas, 4744×824), ambos con Page.printToPDF en 1 sola página A4 horizontal; zoom vuelve a 1 en pantalla. `npm test` 91/91 y `tsc` limpio tras cada commit.
 - L8 (usuario, segunda revisión): "El concepto de separarlo por páginas está bien. Mi problema es con la disposición, los tamaños y la estructura de ambas imágenes." / "Quiero que si arrastro un evento que se repite a otra casila me pregunte si quiero mover ese o todos" → S20–S21, T11–T12.
 - L9 (cierre de L8): T11 (ba1209b) revisado por el padre en capturas de las páginas impresas: página 1 = mes completo con leyenda al pie (grilla estirada, sin franja vacía), página 2 = NOTAS en dos columnas anchas legibles; PDF de 2 páginas con mes normal y con mes de 6 semanas + 40 líneas de notas. T12 (136c8bb) verificado por smoke 25/25 (simulando arrastres reales): diálogo con la pregunta exacta y tres botones, «Solo esta fecha» cancela la ocurrencia y crea una copia no repetida en el día destino, «Todas las de la serie» mueve ancla, endDate, días y claves de override por el mismo delta, Cancelar/Escape/fondo no cambian nada, evento sin repetición se mueve directo y Ctrl+Z revierte. `npm test` 91/91 y `tsc` limpio.
+- L10 (usuario, revisión de la lista de prueba 2026-12-17): "El problema es que cuando acabo de escibir las listas anidadas no puedo hacer que el siguiente apartado sea desde el principio tras borrar el Enter heredado. Quiero que el Enter heredado sigua pero que si borro toda la línea pueda volver a niveles anteriores." → S22/T13. El bloque 11 (copiar e imprimir) quedó validado por el usuario con su captura de impresión (2 hojas: página 1 el mes con la leyenda al pie, página 2 las notas).
