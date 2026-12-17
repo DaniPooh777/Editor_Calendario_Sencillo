@@ -12,7 +12,9 @@ Esta página explica cómo moverte por el calendario, cómo se crean los eventos
 | Haz clic en el fondo de una casilla | Crea un evento en ese día |
 | Haz clic sobre un evento | Abre el diálogo para editarlo o borrarlo |
 | Arrastra un evento | Lo mueves a otro día (un rango se mueve completo). Si el evento se repite, se pregunta si mueves solo esa fecha o toda la serie |
-| `Ctrl+Z` | Deshace el último cambio de eventos o de leyenda |
+| `Ctrl+Z` | Deshace el último cambio de eventos, leyenda, notas, estación o modo claro/oscuro |
+| `Ctrl+Shift+Z` / `Ctrl+Y` | Rehace el cambio que acabas de deshacer |
+| `Ctrl+P` | Prepara la impresión en A4 horizontal (ver [Imprimir en A4](#imprimir-en-a4)) |
 | Haz clic en el nombre de la leyenda | Edita esa categoría |
 | Haz clic en la muestra de color de la leyenda (con un color de pincel elegido) | Recolorea esa categoría con el color del pincel |
 
@@ -41,6 +43,10 @@ Si llegas al borde de la grilla, el foco se queda dentro: no salta a otro mes.
 El botón de la leyenda, los botones de la barra y los controles del diálogo
 también se enfocan con `Tab` y muestran el mismo borde.
 
+Las casillas y botones tienen nombres para lectores de pantalla (con la fecha
+del día en cada casilla), y si tu sistema pide reducir el movimiento las
+animaciones se desactivan.
+
 ### Crear un evento
 
 En el diálogo rellenas:
@@ -53,6 +59,9 @@ En el diálogo rellenas:
   - **Repetir (veces)** limita la serie: 5 significa cinco ocurrencias y nada más. Vacío = para siempre.
   - **Hasta (fecha)** corta la serie el día que elijas (último día que se repite). Se puede combinar con **Repetir (veces)**; si la dejas vacía o quitas la repetición, no se guarda.
 - **Color**, **Colorear toda la casilla** o **Sin fondo**.
+
+El diálogo se adapta a su contenido: en una pantalla baja permite desplazarse
+en vertical, pero nunca recorta los botones en horizontal.
 
 > Cuando editas o **borras una ocurrencia de un evento que se repite**, el diálogo pregunta **«¿Solo esta fecha o todas las de la serie?»**:
 >
@@ -71,8 +80,24 @@ En el diálogo rellenas:
 | **Modo oscuro** | Alterna entre tema claro y oscuro |
 | **Pincel** | Eliges un color; con `✕` limpias el color y los eventos nacen "sin fondo" |
 | **Copiar Calendario** | Genera el PNG del mes y lo copia al portapapeles (si el navegador lo bloquea, lo descarga) |
+| **Imprimir** (no es un botón: `Ctrl+P`) | Prepara la hoja A4 horizontal con el mes y la leyenda, y las notas aparte |
 
-Junto a los botones, un cartelito pequeño avisa cómo va el guardado automático: **«Guardando…»** mientras se envía el cambio, **«Guardado»** cuando llegó al archivo y **«No se pudo guardar»** si falló (por ejemplo, con el servidor cerrado; se reintenta solo). El cartelito nunca sale en la imagen que copias.
+En una esquina de la ventana, un cartelito flotante avisa cómo va el
+guardado automático: **«Guardando…»** mientras se envía el cambio,
+**«Guardado»** cuando llegó al archivo y **«No se pudo guardar»** si falló (por
+ejemplo, con el servidor cerrado; se reintenta solo). El cartelito no cambia el
+tamaño de la barra superior y nunca sale en la imagen que copias ni al imprimir.
+
+### Imprimir en A4
+
+Al pulsar `Ctrl+P` (o **Imprimir** en el menú del navegador) el calendario se
+prepara para papel A4 horizontal, sin la barra de herramientas ni las
+decoraciones de la estación:
+
+- **Página 1**: el mes completo (título, días de la semana y grilla) ocupando la
+  hoja, con la leyenda al pie.
+- **Página 2 y siguientes**: las notas del mes, con el título **NOTAS** y el
+  texto en columnas anchas legibles; si no caben, siguen en más páginas.
 
 ### Notas del mes
 

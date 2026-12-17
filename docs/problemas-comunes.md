@@ -17,3 +17,5 @@ Esta página reúne los síntomas habituales y su solución, para cuando el cale
 | El `.sh` avisa que el puerto 5173 lo ocupa otro programa | Ciérralo, o arranca el calendario en otro puerto con `PORT=5174 ./abrir-calendario.sh` |
 | Cambio el código y no veo los cambios | El servidor sirve `dist/`: vuelve a compilar con `npm run build` |
 | He perdido los eventos al borrar los datos del navegador | Revisa `datos-calendario.json`: la app lo usa como respaldo |
+| Aparece «No se pudo guardar» junto a la barra superior | El servidor local no responde (por ejemplo, se cerró). El cambio queda en el navegador y la app reintenta sola; vuelve a arrancar el calendario y mira `servidor.log` |
+| Al imprimir salen dos hojas: el mes y las notas | Es lo esperado: la página 1 lleva el mes con la leyenda al pie y la página 2 las notas |

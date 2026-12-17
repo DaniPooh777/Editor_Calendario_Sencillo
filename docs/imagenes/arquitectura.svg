@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-labelledby="t d">
+  <title id="t">Arquitectura de Editor Calendario Sencillo</title>
+  <desc id="d">El navegador guarda al instante en localStorage y envía el estado con PUT /api/state a server.mjs, que valida y escribe datos-calendario.json rotando tres copias .bak-1..3. Al arrancar, el navegador pide el estado con GET /api/state. Desde el navegador salen la copia PNG del mes y la impresión A4 en dos hojas: el mes con la leyenda y las notas.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#b08d6e"/>
+    </marker>
+    <style>
+      .bg { fill: #fdf8f0; stroke: #e7dbc7; stroke-width: 1.5; }
+      .h1 { font: 700 26px Georgia, 'Times New Roman', serif; fill: #4a3b32; }
+      .sub { font: 14.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #8a7a68; }
+      .card-a { fill: #f6e8d8; stroke: #d9c3a8; stroke-width: 1.5; }
+      .card-b { fill: #e9efe2; stroke: #c6d3b8; stroke-width: 1.5; }
+      .card-c { fill: #f3e6ea; stroke: #dcbcc7; stroke-width: 1.5; }
+      .card-d { fill: #f2efe6; stroke: #cfc4ae; stroke-width: 1.5; }
+      .head { font: 700 17px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5a4433; }
+      .head-sm { font: 700 15px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5a4433; }
+      .body { font: 14px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #5b4a3c; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; fill: #5b4a3c; }
+      .mono-sm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; fill: #5b4a3c; }
+      .lbl { font: 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #7a6a58; }
+      .flow { fill: none; stroke: #b08d6e; stroke-width: 1.8; marker-end: url(#arrow); }
+      .note { font: 12.5px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #8a7a68; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="640" rx="22" class="bg"/>
+
+  <text x="56" y="70" class="h1">Cómo funciona el calendario</text>
+  <text x="56" y="98" class="sub">Todo corre en tu ordenador: la app en el navegador y un servidor local mínimo para guardar en disco.</text>
+
+  <!-- Navegador -->
+  <rect x="56" y="140" width="340" height="240" rx="14" class="card-a"/>
+  <text x="80" y="178" class="head">Navegador</text>
+  <text x="80" y="214" class="body">Interfaz y diálogo — main.ts, render.ts</text>
+  <text x="80" y="240" class="body">Fechas y repeticiones — calendar.ts</text>
+  <text x="80" y="266" class="body">Estado y guardado — state.ts</text>
+  <text x="80" y="292" class="body">Notas en columnas — notes-columns.ts</text>
+  <text x="80" y="318" class="body">Captura PNG — capture.ts</text>
+  <text x="80" y="344" class="body">Temas e impresión — style.css</text>
+
+  <!-- server.mjs -->
+  <rect x="536" y="140" width="290" height="240" rx="14" class="card-b"/>
+  <text x="560" y="178" class="head">server.mjs (Node)</text>
+  <text x="560" y="214" class="body">Sirve la app compilada (dist/)</text>
+  <text x="560" y="240" class="body">GET /api/state → lee el archivo</text>
+  <text x="560" y="266" class="body">PUT /api/state → valida y guarda</text>
+  <text x="560" y="292" class="body">Rechaza estados inválidos</text>
+  <text x="560" y="318" class="body">Rota las copias .bak-1..3</text>
+  <text x="560" y="344" class="body">Hasta 2 MB por guardado</text>
+
+  <!-- Tus datos -->
+  <rect x="944" y="140" width="200" height="240" rx="14" class="card-c"/>
+  <text x="964" y="178" class="head">Tus datos</text>
+  <text x="964" y="214" class="mono-sm">datos-calendario.json</text>
+  <text x="964" y="248" class="body">Copias:</text>
+  <text x="964" y="276" class="mono">.bak-1 (anterior)</text>
+  <text x="964" y="304" class="mono">.bak-2</text>
+  <text x="964" y="332" class="mono">.bak-3</text>
+
+  <!-- localStorage -->
+  <rect x="56" y="450" width="340" height="120" rx="14" class="card-d"/>
+  <text x="80" y="486" class="head-sm">Almacenamiento del navegador</text>
+  <text x="80" y="516" class="mono">localStorage</text>
+  <text x="80" y="546" class="body">Copia instantánea al abrir</text>
+
+  <!-- Salidas -->
+  <rect x="440" y="450" width="704" height="120" rx="14" class="card-a"/>
+  <text x="464" y="486" class="head-sm">Salidas</text>
+  <text x="464" y="516" class="body">Copiar Calendario → PNG limpio al portapapeles (o descarga si lo bloquea)</text>
+  <text x="464" y="546" class="body">Ctrl+P → A4 horizontal: hoja 1 el mes con la leyenda · hoja 2+ las notas en columnas</text>
+
+  <!-- Flujos -->
+  <line x1="400" y1="230" x2="530" y2="230" class="flow"/>
+  <text x="466" y="218" class="lbl" text-anchor="middle">PUT /api/state</text>
+
+  <line x1="530" y1="292" x2="402" y2="292" class="flow"/>
+  <text x="466" y="312" class="lbl" text-anchor="middle">GET /api/state</text>
+
+  <line x1="830" y1="232" x2="936" y2="232" class="flow"/>
+  <text x="885" y="220" class="lbl" text-anchor="middle">escribe</text>
+  <text x="885" y="254" class="lbl" text-anchor="middle">y rota .bak</text>
+
+  <line x1="226" y1="384" x2="226" y2="444" class="flow"/>
+  <text x="240" y="418" class="lbl">guarda y lee al instante</text>
+
+  <path d="M396,330 H418 V510 H434" class="flow"/>
+  <text x="430" y="404" class="lbl">PNG · A4</text>
+
+  <text x="600" y="612" class="note" text-anchor="middle">Sin cuentas ni servicios de terceros: tus datos viven en tu ordenador.</text>
+</svg>

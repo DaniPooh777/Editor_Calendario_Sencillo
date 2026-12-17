@@ -52,3 +52,11 @@ A partir de ahí aparece como **`Calendario`** en el menú y se abre con un clic
 ```
 
 Arrancarlo otra vez reemplaza la instancia anterior, así que nunca quedan dos servidores abiertos. Para apagarlo, **`Cerrar Calendario`** en el menú de aplicaciones o `./abrir-calendario.sh --detener`.
+
+## Cómo quitarlo
+
+- **Windows**: borra la carpeta del proyecto (o al menos `dist/` si solo querés liberar espacio). El acceso directo que hayas creado apunta a `abrir-calendario.bat`: bórralo también.
+- **Linux**: apaga el servidor con `./abrir-calendario.sh --detener` y borra las entradas del menú (`~/.local/share/applications/abrir-calendario.desktop` y `~/.local/share/applications/cerrar-calendario.desktop`). Después borra la carpeta del proyecto.
+- **Tus datos**: si querés conservar el calendario, guarda `datos-calendario.json` antes de borrar la carpeta (ver [Tus datos](./datos.md)).
+
+Si vas a modificar el código, en [Desarrollo](./desarrollo.md) están los comandos y la organización del proyecto.
