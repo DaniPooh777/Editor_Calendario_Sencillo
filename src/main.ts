@@ -1032,6 +1032,36 @@ function currentNoteLine(): HTMLElement | null {
 // notes this listener never fires, so native focus navigation stays intact.
 // Enter starts a new dashed item instead of a bare line break, inheriting the
 // indent level of the line it follows (see .notes-area div / [data-indent]).
+// S22: when the line under the caret is empty (all its content deleted,
+// including the dash), its level goes back to the previous non-empty line's
+// level when that is shallower, or one level up otherwise (never below 0), so
+// the next item is written at the outer level without Shift+Tab. Non-empty
+// lines keep their level, and Tab / Shift+Tab still work as before.
+// The rule applies once per emptying: the input event demotes the line that
+// just became empty, and the selectionchange handler must not drop it another
+// level when the caret then settles on (or revisits) that same empty line.
+let lastDemotedLine: HTMLElement | null = null;
+function demoteEmptyNoteLine(): void {
+  const line = currentNoteLine();
+  if (!line || (line.textContent ?? '').trim() !== '') {
+    if (line && lastDemotedLine === line) lastDemotedLine = null;
+    return;
+  }
+  if (lastDemotedLine === line) return;
+  lastDemotedLine = line;
+  const level = Number(line.dataset.indent ?? '0');
+  let prev = line.previousElementSibling;
+  while (prev && (prev.textContent ?? '').trim() === '') {
+    prev = prev.previousElementSibling;
+  }
+  const prevLevel = prev instanceof HTMLElement ? Number(prev.dataset.indent ?? '0') : 0;
+  const next = prevLevel < level ? prevLevel : Math.max(0, level - 1);
+  if (next === level) return;
+  if (next === 0) delete line.dataset.indent;
+  else line.dataset.indent = String(next);
+  persistNotes();
+}
+
 notesEl.addEventListener('keydown', (e) => {
   if (e.key === 'Tab') {
     e.preventDefault(); // never move focus out of the contenteditable
@@ -1049,6 +1079,20 @@ notesEl.addEventListener('keydown', (e) => {
   const prevIndent = currentNoteLine()?.dataset.indent;
   const attr = prevIndent ? ` data-indent="${prevIndent}"` : '';
   document.execCommand('insertHTML', false, `<div${attr}>-&nbsp;</div>`);
+});
+
+// S22 triggers: while deleting the text (the input event fires after the
+// deletion leaves the line empty; Backspace covers merges that never produce
+// an input in some browsers) and whenever the caret lands on a line that is
+// already empty.
+notesEl.addEventListener('input', () => demoteEmptyNoteLine());
+notesEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Backspace') demoteEmptyNoteLine();
+});
+document.addEventListener('selectionchange', () => {
+  const sel = document.getSelection();
+  if (!sel?.isCollapsed || !notesEl.contains(sel.anchorNode ?? null)) return;
+  demoteEmptyNoteLine();
 });
 
 wireFormatToolbar(el('notes-toolbar'), notesEl, persistNotes);

@@ -103,6 +103,12 @@ Dos reglas más:
 | `Enter` | Nueva línea con guion, heredando el nivel de la anterior |
 | Clic fuera | El texto se guarda solo |
 
+Si borras todo el contenido de una línea (el guion incluido), la línea vuelve
+sola a un nivel anterior: toma el nivel de la línea de encima cuando esa es
+más superficial, o baja un nivel (nunca por debajo de 0). Así, tras borrar el
+salto heredado de una lista anidada, el siguiente apartado se escribe desde
+el principio sin necesidad de `Shift+Tab`.
+
 ## 🎨 Estaciones
 
 Cada estación cambia la cara del calendario sin tocar tus eventos ni tus notas:
