@@ -116,6 +116,13 @@ Cita usuario: "El problema es que cuando acabo de escibir las listas anidadas no
 - Enter sigue creando la línea nueva al mismo nivel que la anterior (comportamiento actual).
 - Si esa línea se queda vacía (se borra todo su contenido, incluido el guion), su nivel vuelve al de la línea anterior si esa es más superficial, o baja un nivel si la anterior está al mismo nivel o más profunda (nunca por debajo de 0). Así el siguiente apartado se escribe desde el principio sin Shift+Tab.
 
+
+### S23 — Enter hereda el mismo nivel (sin escalera) y vaciar la línea no salta a la anterior
+Cita usuario: "Cada vez que doy a Enter tras haber hecho un Tab va pasando de nivel eternamente en vez de quedarse en el mismo nivel. Además cuando borro para bajar de nivel, no se queda en la misma línea sino que se pasa a la anterior."
+- Enter crea la línea nueva como hermana de la actual (hijo directo de #notes) con el mismo nivel que la actual, tope 3: nunca anida un div dentro de otro ni sube de nivel sola.
+- Al vaciar el contenido de una línea (borrando caracteres o con Backspace) el nivel baja según S22 pero la línea y el cursor se quedan ahí: no se fusiona con la línea anterior. Con nivel 0 y línea vacía, Backspace se comporta normal (se une a la anterior).
+- Las notas guardadas con divs anidados se normalizan a líneas hermanas conservando el data-indent de cada una (tope 3).
+
 ## Tasks
 
 - T1 · S2, S14 · `src/calendar.ts` + `tests/calendar.test.ts` (lógica pura: lookback sin tope, repetición anual, `recurrenceUntil`) · worker · commit: 409d128
@@ -136,6 +143,7 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - T11 · S20 · `src/style.css`, `src/main.ts` (impresión en dos páginas: calendario con leyenda / notas) · worker · commit: ba1209b
 - T12 · S21 · `src/main.ts`, `index.html`, `src/style.css`, `docs/uso.md` (pregunta al arrastrar un evento repetido) · worker · commit: 136c8bb
 - T13 · S22 · `src/main.ts`, `docs/uso.md` (nivel de la línea heredada al vaciarla) · worker · commit: adbf658
+- T14 · S23 · `src/main.ts`, `docs/uso.md` (Enter hermano sin escalera y vaciar sin saltar de línea) · worker · commit: 0b31cac
 
 ## Log
 
@@ -149,3 +157,4 @@ ffc04e5 — Risk item 1 (formato de datos guardado)
 - L8 (usuario, segunda revisión): "El concepto de separarlo por páginas está bien. Mi problema es con la disposición, los tamaños y la estructura de ambas imágenes." / "Quiero que si arrastro un evento que se repite a otra casila me pregunte si quiero mover ese o todos" → S20–S21, T11–T12.
 - L9 (cierre de L8): T11 (ba1209b) revisado por el padre en capturas de las páginas impresas: página 1 = mes completo con leyenda al pie (grilla estirada, sin franja vacía), página 2 = NOTAS en dos columnas anchas legibles; PDF de 2 páginas con mes normal y con mes de 6 semanas + 40 líneas de notas. T12 (136c8bb) verificado por smoke 25/25 (simulando arrastres reales): diálogo con la pregunta exacta y tres botones, «Solo esta fecha» cancela la ocurrencia y crea una copia no repetida en el día destino, «Todas las de la serie» mueve ancla, endDate, días y claves de override por el mismo delta, Cancelar/Escape/fondo no cambian nada, evento sin repetición se mueve directo y Ctrl+Z revierte. `npm test` 91/91 y `tsc` limpio.
 - L10 (usuario, revisión de la lista de prueba 2026-12-17): "El problema es que cuando acabo de escibir las listas anidadas no puedo hacer que el siguiente apartado sea desde el principio tras borrar el Enter heredado. Quiero que el Enter heredado sigua pero que si borro toda la línea pueda volver a niveles anteriores." → S22/T13. El bloque 11 (copiar e imprimir) quedó validado por el usuario con su captura de impresión (2 hojas: página 1 el mes con la leyenda al pie, página 2 las notas).
+- L11 (usuario, 2026-12-17): "Cada vez que doy a Enter tras haber hecho un Tab va pasando de nivel eternamente en vez de quedarse en el mismo nivel. Además cuando borro para bajar de nivel, no se queda en la misma línea sino que se pasa a la anterior." → S23/T14. Causa observada por el padre: execCommand insertHTML anida el div nuevo dentro de la línea actual y el margen de [data-indent] se acumula por anidamiento; el Backspace de la línea vacía fusiona el div con el anterior.
