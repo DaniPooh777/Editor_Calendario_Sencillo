@@ -123,6 +123,8 @@ Editor Calendario Sencillo/
 ├── Cerrar Calendario.desktop   # Linux: apaga el servidor desde el menú
 ├── package.json            # Dependencias y scripts
 ├── tsconfig.json           # Configuración de TypeScript
+├── AGENTS.md               # Instrucciones para agentes que trabajan en el repo
+├── .github/workflows/ci.yml  # CI: tests y build en cada push a main
 ├── tests/                  # Tests de la lógica de fechas (`npm test`)
 ├── datos-calendario.json   # Tus datos (se crea solo, no se sube al repo)
 ├── servidor.log            # Mensajes del servidor en modo sin ventana (se crea solo)
