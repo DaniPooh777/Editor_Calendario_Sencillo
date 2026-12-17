@@ -32,6 +32,8 @@ let editingOccurrenceIso = '';
 function commit(): void {
   saveState(state);
   renderAll(state);
+  // Notes re-rendered from storage (undo/redo, etc.) get flattened too.
+  normalizeRenderedNotes();
 }
 
 // ---------------------------------------------------------------------------
@@ -290,6 +292,8 @@ function changeMonth(delta: number): void {
   // shared by every month, so it stays as is. (force: the caret may still sit
   // inside the notes area.)
   renderNotes(state, true);
+  // S23: whatever came back from storage is shown flat and saved flat.
+  normalizeRenderedNotes();
 }
 
 el('prev-month').addEventListener('click', () => changeMonth(-1));
@@ -979,6 +983,8 @@ el('legend-items').addEventListener('click', (e) => {
 const notesEl = el<HTMLElement>('notes');
 
 function persistNotes(): void {
+  // S23: keep #notes flat (and legacy nesting out of what gets stored).
+  normalizeNoteLines();
   state.notesByMonth[monthKey(state.year, state.monthIndex)] = notesEl.innerHTML;
   saveState(state);
   // Longer (or shorter) text may need another column beside the current one.
@@ -1028,10 +1034,153 @@ function currentNoteLine(): HTMLElement | null {
   return null;
 }
 
+// S23: every indent level stays inside 0..3, both for Tab / Shift+Tab and
+// for whatever a stored note or a browser quirk may carry.
+function noteLevelOf(line: HTMLElement): number {
+  const parsed = Number(line.dataset.indent ?? '0');
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, Math.min(3, Math.trunc(parsed)));
+}
+
+// A line counts as empty for Backspace when nothing remains besides the
+// leading dash and space ("- " alone, or nothing at all). The S22 emptiness
+// below is stricter: there the dash still counts as content, so a line is
+// only demoted once its dash is gone too.
+function noteLineIsEmpty(line: HTMLElement): boolean {
+  return (line.textContent ?? '').replace(/^[ \u00A0]*-[ \u00A0]*/, '').trim() === '';
+}
+
+// S22 rule: an emptied line takes the previous non-empty line's level when
+// that is shallower, or one level up otherwise (never below 0). Returns the
+// new level, or null when the line already sits at its target level.
+function demotedNoteLevel(line: HTMLElement): number | null {
+  const level = noteLevelOf(line);
+  let prev = line.previousElementSibling;
+  while (prev && (prev.textContent ?? '').trim() === '') {
+    prev = prev.previousElementSibling;
+  }
+  const prevLevel = prev instanceof HTMLElement ? noteLevelOf(prev) : 0;
+  const next = prevLevel < level ? prevLevel : Math.max(0, level - 1);
+  return next === level ? null : next;
+}
+
+// Put the caret at the end of a line, right after its dash + space.
+function placeCaretAtLineEnd(line: HTMLElement): void {
+  const sel = document.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(line);
+  range.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+// S23: #notes stays FLAT. Every line is a direct child of #notes with its
+// own data-indent clamped to 0..3, and a div never sits inside another line
+// div, so the [data-indent] margins can no longer pile up through nesting.
+// Notes stored with nested divs (the old Enter bug) are rebuilt as top-level
+// siblings in document order, each keeping its own level, so they display
+// at their intended levels and are re-saved flat. Runs after Enter, after
+// every notes render/load and before persisting. Returns whether the DOM
+// changed, so callers only re-save when something was actually normalized.
+function flattenNoteLine(container: HTMLElement): HTMLElement[] {
+  // Turns one line div that still holds nested line divs into the ordered
+  // list of sibling line divs that replaces it: inline content between the
+  // nested divs forms its own line at the container's level, and every
+  // nested div keeps its own (clamped) level.
+  const level = noteLevelOf(container);
+  const lines: HTMLElement[] = [];
+  let inline: Node[] = [];
+  const flushInline = (): void => {
+    if (inline.length === 0) return;
+    const line = document.createElement('div');
+    if (level > 0) line.dataset.indent = String(level);
+    for (const node of inline) line.appendChild(node);
+    inline = [];
+    lines.push(line);
+  };
+  for (const node of Array.from(container.childNodes)) {
+    if (node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName === 'DIV') {
+      flushInline();
+      lines.push(...flattenNoteLine(node as HTMLElement));
+    } else {
+      inline.push(node);
+    }
+  }
+  flushInline();
+  return lines;
+}
+
+function normalizeNoteLines(): boolean {
+  let changed = false;
+  const sel = document.getSelection();
+  const caret =
+    sel && sel.rangeCount > 0 && notesEl.contains(sel.anchorNode)
+      ? { node: sel.anchorNode as Node, offset: sel.anchorOffset }
+      : null;
+
+  for (const child of Array.from(notesEl.children)) {
+    if (child.tagName !== 'DIV' || !(child as Element).querySelector('div')) continue;
+    const lines = flattenNoteLine(child as HTMLElement);
+    for (const line of lines) notesEl.insertBefore(line, child);
+    child.remove();
+    changed = true;
+  }
+
+  // Clamp every top level to 0..3 (legacy notes may carry bigger values).
+  for (const child of Array.from(notesEl.children)) {
+    if (child.tagName !== 'DIV') continue;
+    const line = child as HTMLElement;
+    const level = noteLevelOf(line);
+    if (level === 0) {
+      if (line.hasAttribute('data-indent')) {
+        line.removeAttribute('data-indent');
+        changed = true;
+      }
+    } else if (line.dataset.indent !== String(level)) {
+      line.dataset.indent = String(level);
+      changed = true;
+    }
+  }
+
+  if (changed && caret) {
+    if (caret.node.isConnected && notesEl.contains(caret.node)) {
+      // Line divs are moved (never cloned), so the caret's own node
+      // survives: put the selection back exactly where it was.
+      const max =
+        caret.node.nodeType === Node.TEXT_NODE
+          ? (caret.node as Text).length
+          : caret.node.childNodes.length;
+      const range = document.createRange();
+      range.setStart(caret.node, Math.min(caret.offset, max));
+      range.collapse(true);
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    } else {
+      // The caret sat inside a wrapper that only held nested divs and was
+      // dropped: fall back to the end of the first flattened line.
+      const first = notesEl.querySelector('div');
+      if (first) placeCaretAtLineEnd(first);
+    }
+  }
+  return changed;
+}
+
+// After notes come back from storage (boot, month change, undo): flatten any
+// legacy nesting in the DOM and re-save it flat once.
+function normalizeRenderedNotes(): void {
+  if (normalizeNoteLines()) persistNotes();
+}
+
 // Tab / Shift+Tab indent the current line inside the notes only; outside the
 // notes this listener never fires, so native focus navigation stays intact.
-// Enter starts a new dashed item instead of a bare line break, inheriting the
-// indent level of the line it follows (see .notes-area div / [data-indent]).
+// Enter (S23) starts a new dashed item as a SIBLING of the current line — a
+// direct child of #notes carrying the same level, capped at 3: it never
+// nests a div inside another one and never climbs a level on its own, so
+// pressing Enter after Tab no longer walks down forever. The split itself is
+// execCommand (insertParagraph), so native undo keeps working; the level and
+// the "- " marker of the new line are fixed right after the split, with a
+// plain DOM insertion as fallback if execCommand produces nothing usable.
 // S22: when the line under the caret is empty (all its content deleted,
 // including the dash), its level goes back to the previous non-empty line's
 // level when that is shallower, or one level up otherwise (never below 0), so
@@ -1049,14 +1198,8 @@ function demoteEmptyNoteLine(): void {
   }
   if (lastDemotedLine === line) return;
   lastDemotedLine = line;
-  const level = Number(line.dataset.indent ?? '0');
-  let prev = line.previousElementSibling;
-  while (prev && (prev.textContent ?? '').trim() === '') {
-    prev = prev.previousElementSibling;
-  }
-  const prevLevel = prev instanceof HTMLElement ? Number(prev.dataset.indent ?? '0') : 0;
-  const next = prevLevel < level ? prevLevel : Math.max(0, level - 1);
-  if (next === level) return;
+  const next = demotedNoteLevel(line);
+  if (next === null) return;
   if (next === 0) delete line.dataset.indent;
   else line.dataset.indent = String(next);
   persistNotes();
@@ -1067,8 +1210,8 @@ notesEl.addEventListener('keydown', (e) => {
     e.preventDefault(); // never move focus out of the contenteditable
     const line = currentNoteLine();
     if (!line) return;
-    const level = Number(line.dataset.indent ?? '0');
-    const next = e.shiftKey ? Math.max(0, level - 1) : Math.min(3, level + 1);
+    // Clamped to 0..3: Tab beyond the cap changes nothing (S23).
+    const next = Math.max(0, Math.min(3, noteLevelOf(line) + (e.shiftKey ? -1 : 1)));
     if (next === 0) delete line.dataset.indent;
     else line.dataset.indent = String(next);
     persistNotes();
@@ -1076,18 +1219,86 @@ notesEl.addEventListener('keydown', (e) => {
   }
   if (e.key !== 'Enter' || e.shiftKey) return;
   e.preventDefault();
-  const prevIndent = currentNoteLine()?.dataset.indent;
-  const attr = prevIndent ? ` data-indent="${prevIndent}"` : '';
-  document.execCommand('insertHTML', false, `<div${attr}>-&nbsp;</div>`);
+  const sourceLine = currentNoteLine();
+  const level = sourceLine ? noteLevelOf(sourceLine) : 0;
+  if (notesEl.childElementCount === 0 && (notesEl.textContent ?? '') === '') {
+    // Empty notes: there is no line to split and nothing to nest into, so the
+    // first dashed line is inserted directly (same as before the split-based
+    // approach, without Chrome's extra placeholder line).
+    const attr = level > 0 ? ` data-indent="${level}"` : '';
+    document.execCommand('insertHTML', false, `<div${attr}>-&nbsp;</div>`);
+    const line = notesEl.lastElementChild;
+    if (line instanceof HTMLElement) placeCaretAtLineEnd(line);
+    persistNotes();
+    return;
+  }
+  const htmlBefore = notesEl.innerHTML;
+  document.execCommand('defaultParagraphSeparator', false, 'div');
+  document.execCommand('insertParagraph');
+  // A legacy nested source line becomes flat first, so the line the caret
+  // landed on is (or will be) a direct child of #notes.
+  normalizeNoteLines();
+  if (notesEl.innerHTML === htmlBefore) {
+    // execCommand produced nothing usable (uncommon browser): insert the
+    // sibling line directly with plain DOM + Range/Selection.
+    const line = document.createElement('div');
+    if (level > 0) line.dataset.indent = String(level);
+    line.innerHTML = '-&nbsp;';
+    if (sourceLine?.parentElement) {
+      sourceLine.parentElement.insertBefore(line, sourceLine.nextSibling);
+    } else {
+      notesEl.appendChild(line);
+    }
+    normalizeNoteLines();
+    placeCaretAtLineEnd(line);
+  } else {
+    const line = currentNoteLine();
+    if (line) {
+      // Same level as the line Enter was pressed on: never inherit deeper,
+      // never climb on its own.
+      if (level > 0) line.dataset.indent = String(level);
+      else delete line.dataset.indent;
+      // A mid-line split leaves the rest of the text on the new line (the
+      // caret lands at its start): put the dash marker in front of it; an
+      // end-of-line split leaves the line empty and gets the same "- "
+      // start as every notes line. insertHTML (not insertText, which
+      // normalizes the nbsp away) with inline content can never nest a div.
+      if (!(line.textContent ?? '').startsWith('-')) {
+        document.execCommand('insertHTML', false, '-&nbsp;');
+      }
+    }
+  }
+  persistNotes();
 });
 
 // S22 triggers: while deleting the text (the input event fires after the
-// deletion leaves the line empty; Backspace covers merges that never produce
-// an input in some browsers) and whenever the caret lands on a line that is
-// already empty.
+// deletion leaves the line empty) and whenever the caret lands on a line
+// that is already empty.
 notesEl.addEventListener('input', () => demoteEmptyNoteLine());
+// S23: Backspace on a line that is empty besides its dash+space must not let
+// the browser merge it into the previous line — that made the line (and the
+// caret) jump away. At level > 0 the merge is prevented and the line demotes
+// in place (S22 rule): the line element and the caret stay where they are,
+// right after the dash, ready for the next item. At level 0 Backspace keeps
+// the native behavior: the remaining characters are deleted and, once the
+// line is empty, it merges with the previous one as always.
 notesEl.addEventListener('keydown', (e) => {
-  if (e.key === 'Backspace') demoteEmptyNoteLine();
+  if (e.key !== 'Backspace') return;
+  const sel = document.getSelection();
+  if (!sel?.isCollapsed) return; // deleting a selection: native behavior
+  const line = currentNoteLine();
+  if (!line || !noteLineIsEmpty(line)) return;
+  if (noteLevelOf(line) === 0) return;
+  e.preventDefault();
+  const next = demotedNoteLevel(line);
+  if (next === null) return;
+  if (next === 0) delete line.dataset.indent;
+  else line.dataset.indent = String(next);
+  // A line emptied without its dash gets the marker back, so the caret has
+  // somewhere visible to sit.
+  if ((line.textContent ?? '').trim() === '') line.innerHTML = '-&nbsp;';
+  placeCaretAtLineEnd(line);
+  persistNotes();
 });
 document.addEventListener('selectionchange', () => {
   const sel = document.getSelection();
@@ -1102,6 +1313,9 @@ wireFormatToolbar(el('notes-toolbar'), notesEl, persistNotes);
 // ---------------------------------------------------------------------------
 
 renderAll(state);
+// S23: even the quick localStorage copy is shown flat (and saved flat if it
+// carried legacy nesting).
+normalizeRenderedNotes();
 // The notes panel is capped to the calendar height and grows in columns to the
 // right instead of downwards (see src/notes-columns.ts).
 installNotesColumnLayout();
@@ -1112,6 +1326,7 @@ void (async () => {
   try {
     state = await loadStateSmart();
     renderAll(state);
+    normalizeRenderedNotes();
   } finally {
     document.querySelector('.app')?.removeAttribute('inert');
   }

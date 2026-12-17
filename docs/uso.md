@@ -100,14 +100,24 @@ Dos reglas más:
 | `N` / `C` / `S` | Negrita / Cursiva / Subrayado |
 | Selector **Tamaño** | Pequeña, Normal o Grande sobre el texto seleccionado |
 | `Tab` / `Shift+Tab` | Anida o desanida la línea actual (hasta 3 niveles) |
-| `Enter` | Nueva línea con guion, heredando el nivel de la anterior |
+| `Enter` | Nueva línea con guion al **mismo nivel** que la actual (nunca anida ni sube de nivel) |
 | Clic fuera | El texto se guarda solo |
+
+`Enter` crea la línea nueva como hermana de la actual, con el mismo nivel y
+tope 3: por más veces que pulses `Enter` en una lista anidada, el nivel no
+baja solo ni se apilan unas líneas dentro de otras. Las notas viejas que se
+guardaron con líneas anidadas se enderezan solas a líneas hermanas al
+abrirlas, conservando el nivel de cada una.
 
 Si borras todo el contenido de una línea (el guion incluido), la línea vuelve
 sola a un nivel anterior: toma el nivel de la línea de encima cuando esa es
-más superficial, o baja un nivel (nunca por debajo de 0). Así, tras borrar el
-salto heredado de una lista anidada, el siguiente apartado se escribe desde
-el principio sin necesidad de `Shift+Tab`.
+más superficial, o baja un nivel (nunca por debajo de 0), y la línea y el
+cursor se quedan donde estaban: no se unen con la de encima. Lo mismo al
+pulsar `Backspace` en una línea que ya solo tiene el guion: baja un nivel en
+su sitio; cuando el nivel ya es 0, `Backspace` se comporta como siempre y
+une la línea con la anterior. Así, tras borrar el salto heredado de una lista
+anidada, el siguiente apartado se escribe desde el principio sin necesidad
+de `Shift+Tab`.
 
 ## 🎨 Estaciones
 
