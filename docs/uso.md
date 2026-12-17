@@ -18,6 +18,8 @@ Esta página explica cómo moverte por el calendario, cómo se crean los eventos
 | Haz clic en el nombre de la leyenda | Edita esa categoría |
 | Haz clic en la muestra de color de la leyenda (con un color de pincel elegido) | Recolorea esa categoría con el color del pincel |
 
+![Calendario en modo oscuro: barra superior con la estación Invierno, el pincel y Copiar Calendario, el mes de diciembre de 2026 con eventos de colores, la leyenda al pie y las notas en dos columnas](imagenes/features/modo-oscuro.png)
+
 > Al arrastrar un evento que se repite y soltarlo en otro día, aparece la pregunta **«¿Mover solo esta fecha o todas las de la serie?»**:
 >
 > - **Solo esta fecha**: esa casilla queda libre y en el día nuevo aparece un evento sin repetición con el mismo título, hora, color y duración. El resto de la serie no se toca (se guarda una excepción «cancelada» para esa fecha).
@@ -70,6 +72,8 @@ en vertical, pero nunca recorta los botones en horizontal.
 >
 > Las casillas de fecha y «Hasta» cambian según la opción elegida: con «Solo esta fecha» muestran el día de esa ocurrencia; con «Todas las de la serie», el inicio de la serie.
 
+![Diálogo «Editar evento» de un evento semanal con título, hora, fechas, repetición y días de la semana, y al final la pregunta «¿Solo esta fecha o todas las de la serie?» con sus dos opciones](imagenes/features/pregunta-serie.png)
+
 > Al editar un evento, **Duplicar** (o `Ctrl+D` con el diálogo abierto) cierra la edición y abre el diálogo de creación ya relleno con título, hora, color y opciones, sobre el mismo día: elige otro día y guarda para crear la copia. El evento original no se toca.
 
 ### Herramientas de la barra superior
@@ -99,6 +103,8 @@ decoraciones de la estación:
 - **Página 2 y siguientes**: las notas del mes, con el título **NOTAS** y el
   texto en columnas anchas legibles; si no caben, siguen en más páginas.
 
+![Impresión en A4 horizontal: página 1 con el mes completo y la leyenda al pie, página 2 con las notas del mes](imagenes/features/impresion-a4.png)
+
 ### Notas del mes
 
 Cada mes tiene su propio bloque de notas, con un guion al principio de cada línea.
@@ -107,6 +113,8 @@ Cuando las notas ya no caben a lo alto, el bloque **crece hacia la derecha con
 una columna nueva** en vez de estirar la página hacia abajo, y nunca aparece una
 barra de desplazamiento lateral dentro del bloque: el texto se reparte como en
 un periódico.
+
+![Panel de notas del mes en tema claro, con el texto repartido en dos columnas](imagenes/features/notas-columnas.png)
 
 Dos reglas más:
 
