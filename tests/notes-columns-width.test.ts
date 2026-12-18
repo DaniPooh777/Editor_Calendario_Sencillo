@@ -28,21 +28,15 @@ test('the calendar track keeps a floor instead of collapsing to zero', () => {
   );
 });
 
-test('the notes title and toolbar stay over the first notes column', () => {
-  // With several columns the panel runs past the screen, so a header centred on
-  // the whole panel would drift out of sight.
+test('the notes title and toolbar centre over the whole panel', () => {
+  // One column or many: the header spans the panel instead of hugging the
+  // first column.
   for (const selector of ['.notes-title', '.notes-toolbar']) {
     const rule = new RegExp(`\\${selector}\\s*\\{[^}]*\\}`).exec(css);
     assert.ok(rule, `${selector} rule exists`);
-    assert.match(rule[0], /width:\s*min\(\s*100%,\s*var\(--notes-col-width\)/, `${selector} hugs one column`);
+    assert.match(rule[0], /width:\s*100%/, `${selector} spans the whole panel`);
+    assert.doesNotMatch(rule[0], /--notes-col-width/, `${selector} is not tied to one column`);
   }
-});
-
-test('a stacked window centres the notes title and toolbar again', () => {
-  const start = css.lastIndexOf('@media (max-width: 880px)');
-  assert.ok(start >= 0, 'the 880px breakpoint exists');
-  const block = css.slice(start);
-  assert.match(block, /\.notes-title,\s*\n?\s*\.notes-toolbar\s*\{[^}]*width:\s*100%/, 'one column filling the row centres its header');
 });
 
 test('the calendar keeps its own height next to the notes panel', () => {

@@ -618,9 +618,8 @@ body[data-theme='oscuro'] .save-status-error {
 
 .notes-title {
   margin: 0 0 6px;
-  /* Over the first notes column, not the whole panel: with several columns the
-     panel runs past the screen and a centred title would drift out of sight. */
-  width: min(100%, var(--notes-col-width));
+  /* Centred over the whole panel, however many notes columns it holds. */
+  width: 100%;
   text-align: center;
   font-size: 17px;
   font-weight: 500;
@@ -630,22 +629,11 @@ body[data-theme='oscuro'] .save-status-error {
 
 .notes-toolbar {
   display: flex;
-  /* Same reason as the title: the format buttons stay above the first column. */
-  width: min(100%, var(--notes-col-width));
+  /* Same as the title: the format buttons stay centred over the whole panel. */
+  width: 100%;
   justify-content: center;
   gap: 6px;
   margin-bottom: 8px;
-}
-
-/* Stacked (narrow window): one column filling the row, so the title and the
-   format buttons centre over the whole panel again, as before columns existed.
-   This block comes after the rules above for the same reason as the panel width
-   reset: same specificity, so order is what makes it win. */
-@media (max-width: 880px) {
-  .notes-title,
-  .notes-toolbar {
-    width: 100%;
-  }
 }
 
 .notes-cmd {
