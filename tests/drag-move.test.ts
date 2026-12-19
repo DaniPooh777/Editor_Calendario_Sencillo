@@ -12,7 +12,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveWholeSpan, movedOccurrenceRange, occurrenceStartFor } from '../src/calendar.ts';
+import { addDaysISO, daysBetweenISO, moveWholeSpan, movedOccurrenceRange, occurrenceStartFor } from '../src/calendar.ts';
 
 test('moving a whole series shifts anchor, end, until, weekdays and overrides', () => {
   const span = {
@@ -59,4 +59,29 @@ test('moving a single-day occurrence lands on the drop day', () => {
     date: '2026-03-19',
     endDate: undefined,
   });
+});
+
+test('a weekly series with picked days and until keeps its dates under negative and positive deltas', () => {
+  for (const delta of [-4, 3, 7]) {
+    const span = { date: '2026-03-08', recurrence: 'semanal' as const, recurrenceDays: [2, 6], recurrenceUntil: '2026-04-12' };
+    moveWholeSpan(span, delta);
+    assert.equal(span.recurrenceUntil, addDaysISO('2026-04-12', delta));
+    assert.equal(occurrenceStartFor(span, addDaysISO('2026-03-08', delta)), addDaysISO('2026-03-08', delta));
+    assert.equal(occurrenceStartFor(span, addDaysISO('2026-04-12', delta)), addDaysISO('2026-04-12', delta));
+  }
+});
+
+test('a continuation-day occurrence move shifts from its own start for negative deltas too', () => {
+  const delta = daysBetweenISO('2026-03-12', '2026-03-01');
+  assert.deepEqual(movedOccurrenceRange('2026-03-11', '2026-03-13', delta), {
+    date: '2026-02-28',
+    endDate: '2026-03-02',
+  });
+});
+
+test('a one-off drag with a negative delta keeps its length', () => {
+  const span = { date: '2026-03-10', endDate: '2026-03-12' };
+  moveWholeSpan(span, -10);
+  assert.equal(span.date, '2026-02-28');
+  assert.equal(span.endDate, '2026-03-02');
 });
