@@ -2,7 +2,7 @@
 
 import './style.css';
 import { copyCalendarImage } from './capture';
-import { addDaysISO, daysBetweenISO, isoWeekday, monthKey, occurrenceIndex, resolveOccurrence, toISO, toTimeInputValue } from './calendar';
+import { daysBetweenISO, isoWeekday, monthKey, movedOccurrenceRange, moveWholeSpan, occurrenceIndex, resolveOccurrence, toISO, toTimeInputValue } from './calendar';
 import { focusGridCell, renderAll, renderBrush, renderGrid, renderNotes, renderTitle, setRovingCell, stripTags } from './render';
 import { installNotesColumnLayout, scheduleNotesLayout } from './notes-columns';
 import {
@@ -821,25 +821,12 @@ function openMoveDialog(pending: NonNullable<typeof pendingMove>): void {
 
 /**
  * Move the whole series by the drag's day delta (the pre-S21 behaviour), plus
- * the per-date exceptions: their override keys are shifted by the same delta
- * so each exception keeps travelling with its own occurrence of the series.
+ * the per-date exceptions: every date the series owns travels together (see
+ * moveWholeSpan).
  */
 function moveWholeEvent(ev: CalendarEvent, delta: number): void {
   pushUndo();
-  ev.date = addDaysISO(ev.date, delta);
-  if (ev.endDate) ev.endDate = addDaysISO(ev.endDate, delta);
-  // A picked-day series follows the drag too: shifting the anchor by N days
-  // without shifting the weekdays would move the start out of its own series.
-  if (ev.recurrenceDays?.length) {
-    ev.recurrenceDays = ev.recurrenceDays.map((day) => (((day + delta) % 7) + 7) % 7).sort((a, b) => a - b);
-  }
-  if (ev.overrides) {
-    const moved: CalendarEvent['overrides'] = {};
-    for (const [key, value] of Object.entries(ev.overrides)) {
-      moved[addDaysISO(key, delta)] = value;
-    }
-    ev.overrides = moved;
-  }
+  moveWholeSpan(ev, delta);
   commit();
 }
 
@@ -849,7 +836,7 @@ function moveWholeEvent(ev: CalendarEvent, delta: number): void {
  * the drop day carrying the occurrence's effective fields. undo reverts both
  * halves together (one snapshot before the whole move).
  */
-function moveSingleOccurrence(ev: CalendarEvent, fromIso: string, toIso: string, delta: number): void {
+function moveSingleOccurrence(ev: CalendarEvent, fromIso: string, delta: number): void {
   // The occurrence as the grid draws it on the dragged day (exceptions applied).
   const resolved = resolveOccurrence(ev, fromIso);
   if (!resolved) return;
@@ -857,18 +844,18 @@ function moveSingleOccurrence(ev: CalendarEvent, fromIso: string, toIso: string,
   const overrides = ev.overrides ?? (ev.overrides = {});
   overrides[resolved.start] = { ...(overrides[resolved.start] ?? {}), cancelled: true };
   const span = resolved.span;
-  // A multi-day occurrence keeps its length: the last day shifts by the same
-  // delta as the start day (the drop day).
-  const endDate = span.endDate && span.endDate > resolved.start ? addDaysISO(span.endDate, delta) : undefined;
+  // The block keeps its length and shifts from the occurrence's own start, no
+  // matter which day of it was grabbed (see movedOccurrenceRange).
+  const range = movedOccurrenceRange(resolved.start, span.endDate, delta);
   state.events.push({
     id: uid(),
-    date: toIso,
+    date: range.date,
     title: span.title ?? ev.title,
     time: span.time,
     color: span.color ?? ev.color,
     fill: span.fill === true ? true : undefined,
     noBg: span.noBg === true ? true : undefined,
-    endDate,
+    endDate: range.endDate,
     // No recurrence and no overrides: the copy is a plain one-off event.
   });
   commit();
@@ -880,7 +867,7 @@ function applyPendingMove(mode: 'single' | 'series'): void {
   if (!pending) return;
   const ev = state.events.find((x) => x.id === pending.eventId);
   if (!ev) return;
-  if (mode === 'single') moveSingleOccurrence(ev, pending.fromIso, pending.toIso, pending.delta);
+  if (mode === 'single') moveSingleOccurrence(ev, pending.fromIso, pending.delta);
   else moveWholeEvent(ev, pending.delta);
 }
 

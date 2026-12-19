@@ -312,6 +312,47 @@ export function resolveOccurrence(span: EventSpan, iso: string): { start: string
 }
 
 /**
+ * Whole-series drag: shift every date the series owns by the same day delta —
+ * anchor, end date, until date, picked weekdays and the per-date override keys
+ * — so the series keeps its shape, its exceptions and its cut-off date when it
+ * is dropped somewhere else. Mutates `span`.
+ */
+export function moveWholeSpan(span: EventSpan, delta: number): void {
+  span.date = addDaysISO(span.date, delta);
+  if (span.endDate) span.endDate = addDaysISO(span.endDate, delta);
+  if (span.recurrenceUntil) span.recurrenceUntil = addDaysISO(span.recurrenceUntil, delta);
+  if (span.recurrenceDays?.length) {
+    span.recurrenceDays = span.recurrenceDays
+      .map((day) => (((day + delta) % 7) + 7) % 7)
+      .sort((a, b) => a - b);
+  }
+  if (span.overrides) {
+    const moved: Record<string, EventOverride> = {};
+    for (const [key, value] of Object.entries(span.overrides)) {
+      moved[addDaysISO(key, delta)] = value;
+    }
+    span.overrides = moved;
+  }
+}
+
+/**
+ * Dates of the plain event created when one occurrence is moved on its own:
+ * the block keeps its length and shifts by the drag's delta counted from the
+ * occurrence's own start — grabbing a continuation day moves the whole block
+ * instead of turning that middle day into the new start.
+ */
+export function movedOccurrenceRange(
+  start: string,
+  endDate: string | undefined,
+  delta: number,
+): { date: string; endDate?: string } {
+  return {
+    date: addDaysISO(start, delta),
+    endDate: endDate && endDate > start ? addDaysISO(endDate, delta) : undefined,
+  };
+}
+
+/**
  * Build the Monday-first grid for a month.
  * Returns 4, 5 or 6 weeks of 7 DayCells, including leading/trailing
  * days from neighbouring months. Four weeks happens only when the month is
